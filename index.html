@@ -1,0 +1,239 @@
+
+
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Controle Fácil</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#fff7fa;color:#49343e;font-family:Arial,sans-serif}
+
+header{background:#e9a9c1;color:white;padding:25px 20px;border-radius:0 0 25px 25px}
+
+header h1{margin:0;font-size:26px}
+
+header p{margin:7px 0 0}
+
+main{padding:18px;max-width:650px;margin:auto}
+
+.card{background:white;border-radius:18px;padding:18px;margin-bottom:15px;box-shadow:0 3px 12px #e8cbd6}
+
+.label{font-size:13px;color:#987888}
+
+.balance{font-size:30px;font-weight:bold;margin:8px 0}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.value{font-size:20px;font-weight:bold;margin-top:8px}
+
+.green{color:#25845d}.red{color:#c34f78}
+
+h2{font-size:18px}
+
+button{border:0;border-radius:12px;background:#d982a5;color:white;padding:13px;font-size:15px;font-weight:bold}
+
+input,select{width:100%;padding:13px;border:1px solid #ead5de;border-radius:10px;margin:7px 0 13px;font-size:15px;background:white}
+
+button.full{width:100%}
+
+.item{padding:12px 0;border-bottom:1px solid #f1e4e9;display:flex;justify-content:space-between;gap:10px}
+
+nav{display:flex;justify-content:space-around;background:white;padding:15px;position:sticky;bottom:0;border-top:1px solid #f0dce5}
+
+nav button{background:#fff0f5;color:#9c5572;padding:10px}
+
+.small{font-size:12px;color:#987888}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<h1>🌸 Controle Fácil</h1>
+
+<p>Seu dinheiro organizado em um só lugar</p>
+
+</header>
+
+<main>
+
+<section class="card">
+
+<div class="label">SALDO DO MÊS</div>
+
+<div class="balance" id="saldo">R$ 0,00</div>
+
+<div class="grid">
+
+<div><span class="label">Receitas</span><div class="value green" id="receitas">R$ 0,00</div></div>
+
+<div><span class="label">Despesas</span><div class="value red" id="despesas">R$ 0,00</div></div>
+
+</div>
+
+</section>
+
+<h2>Meu controle</h2>
+
+<div class="grid">
+
+<div class="card">💰<br><b>Receitas</b><p class="small">Salário e extras</p></div>
+
+<div class="card">🛍️<br><b>Despesas</b><p class="small">Gastos pessoais</p></div>
+
+<div class="card">💳<br><b>Cartões</b><p class="small">Inter e Mais</p></div>
+
+<div class="card">🤝<br><b>A receber</b><p class="small">Compras de terceiros</p></div>
+
+</div>
+
+<section class="card">
+
+<h2>Novo lançamento</h2>
+
+<label class="small">Descrição</label>
+
+<input id="descricao" placeholder="Ex.: Salário ou mercado">
+
+<label class="small">Tipo</label>
+
+<select id="tipo">
+
+<option value="income">Receita</option>
+
+<option value="expense">Despesa</option>
+
+</select>
+
+<label class="small">Categoria</label>
+
+<input id="categoria" placeholder="Ex.: Salário, mercado, transporte">
+
+<label class="small">Valor (R$)</label>
+
+<input id="valor" type="number" min="0.01" step="0.01" placeholder="0,00">
+
+<label class="small">Data</label>
+
+<input id="data" type="date">
+
+<button class="full" onclick="adicionar()">Salvar lançamento</button>
+
+</section>
+
+<section class="card">
+
+<h2>Últimos lançamentos</h2>
+
+<div id="lista" class="small">Nenhum lançamento cadastrado.</div>
+
+</section>
+
+<p class="small" style="text-align:center">Controle Fácil • Seu planejamento financeiro 🌷</p>
+
+</main>
+
+<nav>
+
+<button onclick="window.scrollTo(0,0)">Início</button>
+
+<button onclick="document.getElementById('descricao').scrollIntoView()">Adicionar</button>
+
+<button onclick="document.getElementById('lista').scrollIntoView()">Histórico</button>
+
+</nav>
+
+<script>
+
+let lancamentos=JSON.parse(localStorage.getItem('cf_lancamentos')||'[]');
+
+const dinheiro=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+
+function atualizar(){
+
+let receitas=lancamentos.filter(x=>x.tipo==='income').reduce((s,x)=>s+x.valor,0);
+
+let despesas=lancamentos.filter(x=>x.tipo==='expense').reduce((s,x)=>s+x.valor,0);
+
+document.getElementById('receitas').textContent=dinheiro(receitas);
+
+document.getElementById('despesas').textContent=dinheiro(despesas);
+
+document.getElementById('saldo').textContent=dinheiro(receitas-despesas);
+
+let lista=document.getElementById('lista');
+
+lista.innerHTML='';
+
+if(!lancamentos.length){lista.textContent='Nenhum lançamento cadastrado.';return}
+
+[...lancamentos].reverse().forEach(x=>{
+
+let div=document.createElement('div');div.className='item';
+
+let info=document.createElement('span');
+
+info.textContent=x.descricao+' • '+x.categoria+' • '+x.data;
+
+let val=document.createElement('b');
+
+val.textContent=(x.tipo==='income'?'+ ':'- ')+dinheiro(x.valor);
+
+val.className=x.tipo==='income'?'green':'red';
+
+div.append(info,val);lista.append(div);
+
+});
+
+}
+
+function adicionar(){
+
+let descricao=document.getElementById('descricao').value.trim();
+
+let categoria=document.getElementById('categoria').value.trim();
+
+let valor=Number(document.getElementById('valor').value);
+
+let tipo=document.getElementById('tipo').value;
+
+let data=document.getElementById('data').value;
+
+if(!descricao||!categoria||!valor||valor<=0||!data){alert('Preencha todos os campos corretamente.');return}
+
+lancamentos.push({descricao,categoria,valor,tipo,data});
+
+localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));
+
+document.getElementById('descricao').value='';
+
+document.getElementById('categoria').value='';
+
+document.getElementById('valor').value='';
+
+atualizar();
+
+alert('Lançamento salvo!');
+
+}
+
+atualizar();
+
+</script>
+
+</body>
+
+</html>
