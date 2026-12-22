@@ -120,7 +120,11 @@ nav button{background:#fff0f5;color:#9c5572;padding:10px}
 
 <label class="small">Categoria</label>
 
-<input id="categoria" placeholder="Ex.: Salário, mercado, transporte">
+<select id="categoria">
+<option value="">Selecione uma categoria</option>
+</select>
+
+<button type="button" class="full" style="background:#fbeaf1;color:#9c5572;margin:-3px 0 13px" onclick="cadastrarCategoria()">＋ Cadastrar nova categoria</button>
 
 <label class="small">Valor (R$)</label>
 
@@ -159,6 +163,38 @@ nav button{background:#fff0f5;color:#9c5572;padding:10px}
 <script>
 
 let lancamentos=JSON.parse(localStorage.getItem('cf_lancamentos')||'[]');
+
+const categoriasPadrao=['Salário','Renda extra','Mercado','Alimentação','Transporte','Moradia','Água','Energia','Internet','Saúde','Farmácia','Beleza','Vestuário','Lazer','Academia','Educação','Assinaturas','Contas fixas','Presentes','Outros'];
+
+let categorias=JSON.parse(localStorage.getItem('cf_categorias')||'null') || [...categoriasPadrao];
+
+function atualizarCategorias(){
+  const campo=document.getElementById('categoria');
+  const selecionada=campo.value;
+  campo.innerHTML='<option value="">Selecione uma categoria</option>';
+  categorias.forEach(nome=>{
+    const opcao=document.createElement('option');
+    opcao.value=nome;
+    opcao.textContent=nome;
+    campo.appendChild(opcao);
+  });
+  if(categorias.includes(selecionada)) campo.value=selecionada;
+}
+
+function cadastrarCategoria(){
+  const nome=prompt('Digite o nome da nova categoria:');
+  if(nome===null) return;
+  const nova=nome.trim();
+  if(!nova){alert('Digite um nome para a categoria.');return;}
+  const existente=categorias.find(c=>c.toLocaleLowerCase('pt-BR')===nova.toLocaleLowerCase('pt-BR'));
+  if(existente){atualizarCategorias();document.getElementById('categoria').value=existente;alert('Essa categoria já está cadastrada.');return;}
+  categorias.push(nova);
+  categorias.sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  localStorage.setItem('cf_categorias',JSON.stringify(categorias));
+  atualizarCategorias();
+  document.getElementById('categoria').value=nova;
+  alert('Categoria cadastrada! Agora é só selecioná-la na lista.');
+}
 
 const dinheiro=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 
@@ -230,6 +266,7 @@ alert('Lançamento salvo!');
 
 }
 
+atualizarCategorias();
 atualizar();
 
 </script>
