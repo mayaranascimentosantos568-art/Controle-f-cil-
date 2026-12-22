@@ -1,276 +1,36 @@
-
-
 <!DOCTYPE html>
-
-<html lang="pt-BR">
-
-<head>
-
-<meta charset="UTF-8">
-
-<meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>Controle Fácil</title>
-
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Controle Fácil</title>
 <style>
-
-*{box-sizing:border-box}
-
-body{margin:0;background:#fff7fa;color:#49343e;font-family:Arial,sans-serif}
-
-header{background:#e9a9c1;color:white;padding:25px 20px;border-radius:0 0 25px 25px}
-
-header h1{margin:0;font-size:26px}
-
-header p{margin:7px 0 0}
-
-main{padding:18px;max-width:650px;margin:auto}
-
-.card{background:white;border-radius:18px;padding:18px;margin-bottom:15px;box-shadow:0 3px 12px #e8cbd6}
-
-.label{font-size:13px;color:#987888}
-
-.balance{font-size:30px;font-weight:bold;margin:8px 0}
-
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-
-.value{font-size:20px;font-weight:bold;margin-top:8px}
-
-.green{color:#25845d}.red{color:#c34f78}
-
-h2{font-size:18px}
-
-button{border:0;border-radius:12px;background:#d982a5;color:white;padding:13px;font-size:15px;font-weight:bold}
-
-input,select{width:100%;padding:13px;border:1px solid #ead5de;border-radius:10px;margin:7px 0 13px;font-size:15px;background:white}
-
-button.full{width:100%}
-
-.item{padding:12px 0;border-bottom:1px solid #f1e4e9;display:flex;justify-content:space-between;gap:10px}
-
-nav{display:flex;justify-content:space-around;background:white;padding:15px;position:sticky;bottom:0;border-top:1px solid #f0dce5}
-
-nav button{background:#fff0f5;color:#9c5572;padding:10px}
-
-.small{font-size:12px;color:#987888}
-
-</style>
-
-</head>
-
-<body>
-
-<header>
-
-<h1>🌸 Controle Fácil</h1>
-
-<p>Seu dinheiro organizado em um só lugar</p>
-
-</header>
-
+*{box-sizing:border-box}body{margin:0;background:#fff7fa;color:#49343e;font-family:Arial,sans-serif}header{background:#e9a9c1;color:white;padding:23px 18px;border-radius:0 0 25px 25px}header h1{margin:0;font-size:26px}header p{margin:7px 0 0}main{padding:16px;max-width:680px;margin:auto}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}.tabs button{background:#f8e5ed;color:#96516d}.tabs button.active{background:#d982a5;color:#fff}.page{display:none}.page.active{display:block}.card{background:white;border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #e8cbd6}.label,.small{font-size:13px;color:#987888}.balance{font-size:29px;font-weight:bold;margin:8px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.value{font-size:20px;font-weight:bold;margin-top:7px}.green{color:#25845d}.red{color:#c34f78}h2{font-size:18px;margin:3px 0 14px}button{border:0;border-radius:12px;background:#d982a5;color:white;padding:12px;font-size:14px;font-weight:bold;cursor:pointer}button.full{width:100%}input,select{width:100%;padding:12px;border:1px solid #ead5de;border-radius:10px;margin:6px 0 12px;font-size:15px;background:white;color:#49343e}label{display:block}.item{padding:12px 0;border-bottom:1px solid #f1e4e9;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.item:last-child{border-bottom:0}.bar{height:9px;background:#f4e5eb;border-radius:20px;overflow:hidden;margin:6px 0 12px}.bar span{display:block;height:100%;background:#d982a5}.muted{color:#987888;font-size:12px}.pill{display:inline-block;background:#fbeaf1;color:#96516d;padding:5px 8px;border-radius:20px;font-size:11px}.empty{color:#987888;font-size:13px;padding:8px 0}.subbtn{background:#fbeaf1;color:#96516d;margin-top:5px}.danger{background:#fae8ee;color:#a34e6d;padding:7px 9px}
+</style></head><body>
+<header><h1>🌸 Controle Fácil</h1><p>Seu dinheiro organizado em um só lugar</p></header>
 <main>
-
-<section class="card">
-
-<div class="label">SALDO DO MÊS</div>
-
-<div class="balance" id="saldo">R$ 0,00</div>
-
-<div class="grid">
-
-<div><span class="label">Receitas</span><div class="value green" id="receitas">R$ 0,00</div></div>
-
-<div><span class="label">Despesas</span><div class="value red" id="despesas">R$ 0,00</div></div>
-
-</div>
-
+<div class="tabs"><button id="tabResumo" class="active" onclick="abrirAba('resumo')">📊 Resumo mensal</button><button id="tabCartoes" onclick="abrirAba('cartoes')">💳 Cartões emprestados</button></div>
+<section id="resumo" class="page active">
+<div class="card"><div class="label">RESUMO DAS SUAS FINANÇAS</div><label class="small" for="mesResumo">Mês de referência</label><input type="month" id="mesResumo" onchange="atualizarResumo()"><div class="grid"><div><span class="label">Receitas pessoais</span><div class="value green" id="receitasMes">R$ 0,00</div></div><div><span class="label">Despesas pessoais</span><div class="value red" id="despesasMes">R$ 0,00</div></div></div><div class="label" style="margin-top:13px">SALDO DO MÊS</div><div class="balance" id="saldoMes">R$ 0,00</div><p class="muted">Este resumo considera os lançamentos pessoais cadastrados nesta versão.</p></div>
+<div class="card"><h2>Gastos por categoria</h2><div id="relatorioCategorias" class="empty">Nenhuma despesa cadastrada neste mês.</div></div>
+<div class="card"><h2>Novo lançamento pessoal</h2><label class="small">Descrição</label><input id="descricao" placeholder="Ex.: salário ou mercado"><label class="small">Tipo</label><select id="tipo"><option value="income">Receita</option><option value="expense">Despesa</option></select><label class="small">Categoria</label><select id="categoria"><option value="">Selecione uma categoria</option></select><button type="button" class="full subbtn" onclick="cadastrarCategoria()">＋ Cadastrar nova categoria</button><label class="small">Valor (R$)</label><input id="valor" type="number" min="0.01" step="0.01" placeholder="0,00"><label class="small">Data</label><input id="data" type="date"><button class="full" onclick="adicionar()">Salvar lançamento</button></div>
+<div class="card"><h2>Últimos lançamentos pessoais</h2><div id="listaLancamentos" class="empty">Nenhum lançamento cadastrado.</div></div>
 </section>
-
-<h2>Meu controle</h2>
-
-<div class="grid">
-
-<div class="card">💰<br><b>Receitas</b><p class="small">Salário e extras</p></div>
-
-<div class="card">🛍️<br><b>Despesas</b><p class="small">Gastos pessoais</p></div>
-
-<div class="card">💳<br><b>Cartões</b><p class="small">Inter e Mais</p></div>
-
-<div class="card">🤝<br><b>A receber</b><p class="small">Compras de terceiros</p></div>
-
-</div>
-
-<section class="card">
-
-<h2>Novo lançamento</h2>
-
-<label class="small">Descrição</label>
-
-<input id="descricao" placeholder="Ex.: Salário ou mercado">
-
-<label class="small">Tipo</label>
-
-<select id="tipo">
-
-<option value="income">Receita</option>
-
-<option value="expense">Despesa</option>
-
-</select>
-
-<label class="small">Categoria</label>
-
-<select id="categoria">
-<option value="">Selecione uma categoria</option>
-</select>
-
-<button type="button" class="full" style="background:#fbeaf1;color:#9c5572;margin:-3px 0 13px" onclick="cadastrarCategoria()">＋ Cadastrar nova categoria</button>
-
-<label class="small">Valor (R$)</label>
-
-<input id="valor" type="number" min="0.01" step="0.01" placeholder="0,00">
-
-<label class="small">Data</label>
-
-<input id="data" type="date">
-
-<button class="full" onclick="adicionar()">Salvar lançamento</button>
-
+<section id="cartoes" class="page">
+<div class="card"><div class="label">CONTROLE SEPARADO DAS SUAS DESPESAS</div><h2>Compras feitas para outras pessoas</h2><p class="small">Cadastre aqui compras feitas no seu cartão para outra pessoa. Elas não entram no resumo das suas despesas pessoais.</p><div class="grid"><div><span class="label">Total emprestado</span><div class="value" id="totalEmprestado">R$ 0,00</div></div><div><span class="label">Ainda a receber</span><div class="value red" id="totalReceber">R$ 0,00</div></div></div></div>
+<div class="card"><h2>Cadastrar compra emprestada</h2><label class="small">Pessoa</label><input id="pessoaCompra" placeholder="Ex.: João, pai, Lucimara"><label class="small">Cartão utilizado</label><select id="cartaoCompra"><option value="Inter">Inter</option><option value="Mais">Mais</option></select><label class="small">Descrição da compra</label><input id="descricaoCompra" placeholder="O que foi comprado?"><label class="small">Valor total (R$)</label><input id="valorCompra" type="number" min="0.01" step="0.01" placeholder="0,00"><label class="small">Quantidade de parcelas</label><input id="parcelasCompra" type="number" min="1" step="1" value="1"><label class="small">Data da compra</label><input id="dataCompra" type="date"><button class="full" onclick="adicionarCompra()">Salvar compra emprestada</button></div>
+<div class="card"><h2>Compras e valores a receber</h2><div id="listaCompras" class="empty">Nenhuma compra emprestada cadastrada.</div></div>
 </section>
-
-<section class="card">
-
-<h2>Últimos lançamentos</h2>
-
-<div id="lista" class="small">Nenhum lançamento cadastrado.</div>
-
-</section>
-
-<p class="small" style="text-align:center">Controle Fácil • Seu planejamento financeiro 🌷</p>
-
+<p class="muted" style="text-align:center">Controle Fácil • Seus controles separados 🌷</p>
 </main>
-
-<nav>
-
-<button onclick="window.scrollTo(0,0)">Início</button>
-
-<button onclick="document.getElementById('descricao').scrollIntoView()">Adicionar</button>
-
-<button onclick="document.getElementById('lista').scrollIntoView()">Histórico</button>
-
-</nav>
-
 <script>
-
-let lancamentos=JSON.parse(localStorage.getItem('cf_lancamentos')||'[]');
-
 const categoriasPadrao=['Salário','Renda extra','Mercado','Alimentação','Transporte','Moradia','Água','Energia','Internet','Saúde','Farmácia','Beleza','Vestuário','Lazer','Academia','Educação','Assinaturas','Contas fixas','Presentes','Outros'];
-
-let categorias=JSON.parse(localStorage.getItem('cf_categorias')||'null') || [...categoriasPadrao];
-
-function atualizarCategorias(){
-  const campo=document.getElementById('categoria');
-  const selecionada=campo.value;
-  campo.innerHTML='<option value="">Selecione uma categoria</option>';
-  categorias.forEach(nome=>{
-    const opcao=document.createElement('option');
-    opcao.value=nome;
-    opcao.textContent=nome;
-    campo.appendChild(opcao);
-  });
-  if(categorias.includes(selecionada)) campo.value=selecionada;
-}
-
-function cadastrarCategoria(){
-  const nome=prompt('Digite o nome da nova categoria:');
-  if(nome===null) return;
-  const nova=nome.trim();
-  if(!nova){alert('Digite um nome para a categoria.');return;}
-  const existente=categorias.find(c=>c.toLocaleLowerCase('pt-BR')===nova.toLocaleLowerCase('pt-BR'));
-  if(existente){atualizarCategorias();document.getElementById('categoria').value=existente;alert('Essa categoria já está cadastrada.');return;}
-  categorias.push(nova);
-  categorias.sort((a,b)=>a.localeCompare(b,'pt-BR'));
-  localStorage.setItem('cf_categorias',JSON.stringify(categorias));
-  atualizarCategorias();
-  document.getElementById('categoria').value=nova;
-  alert('Categoria cadastrada! Agora é só selecioná-la na lista.');
-}
-
-const dinheiro=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-
-function atualizar(){
-
-let receitas=lancamentos.filter(x=>x.tipo==='income').reduce((s,x)=>s+x.valor,0);
-
-let despesas=lancamentos.filter(x=>x.tipo==='expense').reduce((s,x)=>s+x.valor,0);
-
-document.getElementById('receitas').textContent=dinheiro(receitas);
-
-document.getElementById('despesas').textContent=dinheiro(despesas);
-
-document.getElementById('saldo').textContent=dinheiro(receitas-despesas);
-
-let lista=document.getElementById('lista');
-
-lista.innerHTML='';
-
-if(!lancamentos.length){lista.textContent='Nenhum lançamento cadastrado.';return}
-
-[...lancamentos].reverse().forEach(x=>{
-
-let div=document.createElement('div');div.className='item';
-
-let info=document.createElement('span');
-
-info.textContent=x.descricao+' • '+x.categoria+' • '+x.data;
-
-let val=document.createElement('b');
-
-val.textContent=(x.tipo==='income'?'+ ':'- ')+dinheiro(x.valor);
-
-val.className=x.tipo==='income'?'green':'red';
-
-div.append(info,val);lista.append(div);
-
-});
-
-}
-
-function adicionar(){
-
-let descricao=document.getElementById('descricao').value.trim();
-
-let categoria=document.getElementById('categoria').value.trim();
-
-let valor=Number(document.getElementById('valor').value);
-
-let tipo=document.getElementById('tipo').value;
-
-let data=document.getElementById('data').value;
-
-if(!descricao||!categoria||!valor||valor<=0||!data){alert('Preencha todos os campos corretamente.');return}
-
-lancamentos.push({descricao,categoria,valor,tipo,data});
-
-localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));
-
-document.getElementById('descricao').value='';
-
-document.getElementById('categoria').value='';
-
-document.getElementById('valor').value='';
-
-atualizar();
-
-alert('Lançamento salvo!');
-
-}
-
-atualizarCategorias();
-atualizar();
-
-</script>
-
-</body>
-
-</html>
+let lancamentos=JSON.parse(localStorage.getItem('cf_lancamentos')||'[]');let categorias=JSON.parse(localStorage.getItem('cf_categorias')||'null')||[...categoriasPadrao];let compras=JSON.parse(localStorage.getItem('cf_compras_emprestadas')||'[]');
+const dinheiro=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const hoje=new Date();const mesAtual=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0');
+document.getElementById('mesResumo').value=mesAtual;document.getElementById('data').value=hoje.toISOString().slice(0,10);document.getElementById('dataCompra').value=hoje.toISOString().slice(0,10);
+function abrirAba(nome){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));document.getElementById(nome).classList.add('active');document.getElementById(nome==='resumo'?'tabResumo':'tabCartoes').classList.add('active');if(nome==='cartoes')atualizarCompras();else atualizarResumo();}
+function atualizarCategorias(){let campo=document.getElementById('categoria'),sel=campo.value;campo.innerHTML='<option value="">Selecione uma categoria</option>';categorias.forEach(n=>{let o=document.createElement('option');o.value=n;o.textContent=n;campo.appendChild(o)});if(categorias.includes(sel))campo.value=sel;}
+function cadastrarCategoria(){let nome=prompt('Digite o nome da nova categoria:');if(nome===null)return;nome=nome.trim();if(!nome){alert('Digite um nome.');return}if(categorias.some(c=>c.toLowerCase()===nome.toLowerCase())){alert('Essa categoria já existe.');return}categorias.push(nome);categorias.sort((a,b)=>a.localeCompare(b,'pt-BR'));localStorage.setItem('cf_categorias',JSON.stringify(categorias));atualizarCategorias();document.getElementById('categoria').value=nome;}
+function adicionar(){let descricao=document.getElementById('descricao').value.trim(),categoria=document.getElementById('categoria').value,valor=Number(document.getElementById('valor').value),tipo=document.getElementById('tipo').value,data=document.getElementById('data').value;if(!descricao||!categoria||valor<=0||!data){alert('Preencha todos os campos corretamente.');return}lancamentos.push({descricao,categoria,valor,tipo,data});localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));document.getElementById('descricao').value='';document.getElementById('valor').value='';document.getElementById('categoria').value='';atualizarResumo();alert('Lançamento salvo!');}
+function atualizarResumo(){let mes=document.getElementById('mesResumo').value||mesAtual,lista=lancamentos.filter(x=>(x.data||'').slice(0,7)===mes),rec=lista.filter(x=>x.tipo==='income').reduce((s,x)=>s+Number(x.valor),0),des=lista.filter(x=>x.tipo==='expense').reduce((s,x)=>s+Number(x.valor),0);document.getElementById('receitasMes').textContent=dinheiro(rec);document.getElementById('despesasMes').textContent=dinheiro(des);document.getElementById('saldoMes').textContent=dinheiro(rec-des);let grupos={};lista.filter(x=>x.tipo==='expense').forEach(x=>grupos[x.categoria]=(grupos[x.categoria]||0)+Number(x.valor));let area=document.getElementById('relatorioCategorias');area.innerHTML='';let itens=Object.entries(grupos).sort((a,b)=>b[1]-a[1]);if(!itens.length){area.textContent='Nenhuma despesa cadastrada neste mês.'}else itens.forEach(([cat,total])=>{let pct=des?Math.round(total/des*100):0,div=document.createElement('div');div.innerHTML='<div class="item"><strong></strong><span></span></div><div class="bar"><span style="width:'+pct+'%"></span></div><div class="muted" style="text-align:right;margin-top:-8px">'+pct+'% das despesas</div>';div.querySelector('strong').textContent=cat;div.querySelector('span').textContent=dinheiro(total);area.appendChild(div)});let hist=document.getElementById('listaLancamentos');hist.innerHTML='';if(!lista.length){hist.textContent='Nenhum lançamento cadastrado neste mês.'}else [...lista].reverse().forEach(x=>{let d=document.createElement('div');d.className='item';let a=document.createElement('span');a.textContent=x.descricao+' • '+x.categoria+' • '+x.data;let b=document.createElement('b');b.textContent=(x.tipo==='income'?'+ ':'− ')+dinheiro(x.valor);b.className=x.tipo==='income'?'green':'red';d.append(a,b);hist.append(d)});}
+function adicionarCompra(){let pessoa=document.getElementById('pessoaCompra').value.trim(),cartao=document.getElementById('cartaoCompra').value,descricao=document.getElementById('descricaoCompra').value.trim(),valor=Number(document.getElementById('valorCompra').value),parcelas=parseInt(document.getElementById('parcelasCompra').value,10),data=document.getElementById('dataCompra').value;if(!pessoa||!descricao||valor<=0||!Number.isInteger(parcelas)||parcelas<1||!data){alert('Preencha todos os campos corretamente.');return}compras.push({id:Date.now(),pessoa,cartao,descricao,valor,parcelas,data,recebido:0});localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));['pessoaCompra','descricaoCompra','valorCompra'].forEach(id=>document.getElementById(id).value='');document.getElementById('parcelasCompra').value=1;atualizarCompras();alert('Compra emprestada salva!');}
+function registrarRecebimento(id){let c=compras.find(x=>x.id===id);if(!c)return;let falta=Math.max(0,c.valor-c.recebido),v=Number(prompt('Quanto essa pessoa devolveu? Valor que falta: '+dinheiro(falta)));if(!Number.isFinite(v)||v<=0)return;if(v>falta){alert('O valor não pode ser maior que o saldo pendente.');return}c.recebido+=v;localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();}
+function atualizarCompras(){let total=compras.reduce((s,c)=>s+c.valor,0),receber=compras.reduce((s,c)=>s+Math.max(0,c.valor-c.recebido),0);document.getElementById('totalEmprestado').textContent=dinheiro(total);document.getElementById('totalReceber').textContent=dinheiro(receber);let area=document.getElementById('listaCompras');area.innerHTML='';if(!compras.length){area.textContent='Nenhuma compra emprestada cadastrada.';return} [...compras].reverse().forEach(c=>{let falta=Math.max(0,c.valor-c.recebido),d=document.createElement('div');d.className='item';let box=document.createElement('div');box.style.flex='1';let title=document.createElement('strong');title.textContent=c.pessoa+' • '+c.cartao;let desc=document.createElement('div');desc.className='small';desc.textContent=c.descricao+' • '+c.parcelas+'x • '+c.data;let vals=document.createElement('div');vals.className='small';vals.textContent='Total: '+dinheiro(c.valor)+' | Recebido: '+dinheiro(c.recebido)+' | Falta: '+dinheiro(falta);let btn=document.createElement('button');btn.className='subbtn';btn.textContent=falta>0?'Registrar devolução':'Quitado';btn.disabled=falta===0;btn.onclick=()=>registrarRecebimento(c.id);box.append(title,desc,vals,btn);d.append(box);area.append(d)});}
+atualizarCategorias();atualizarResumo();atualizarCompras();
+</script></body></html>
