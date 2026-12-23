@@ -21,7 +21,8 @@
 <section id="cartoes" class="page">
 <div class="card"><div class="label">CONTROLE SEPARADO DAS SUAS DESPESAS</div><h2>Compras feitas para outras pessoas</h2><p class="small">Cadastre aqui compras feitas no seu cartão para outra pessoa. Elas não entram no resumo das suas despesas pessoais.</p><div class="grid"><div><span class="label">Total emprestado</span><div class="value" id="totalEmprestado">R$ 0,00</div></div><div><span class="label">Ainda a receber</span><div class="value red" id="totalReceber">R$ 0,00</div></div></div></div>
 <div class="card"><h2>Cadastrar compra emprestada</h2><label class="small">Pessoa</label><input id="pessoaCompra" placeholder="Ex.: João, pai, Lucimara"><label class="small">Cartão utilizado</label><select id="cartaoCompra"><option value="Inter">Inter</option><option value="Mais">Mais</option></select><label class="small">Descrição da compra</label><input id="descricaoCompra" placeholder="O que foi comprado?"><label class="small">Valor total (R$)</label><input id="valorCompra" type="number" min="0.01" step="0.01" placeholder="0,00"><label class="small">Quantidade de parcelas</label><input id="parcelasCompra" type="number" min="1" step="1" value="1"><label class="small">Data da compra</label><input id="dataCompra" type="date"><button class="full" onclick="adicionarCompra()">Salvar compra emprestada</button></div>
-<div class="card"><h2>Resumo por pessoa</h2><p class="small">Toque no nome para abrir as compras individuais e acompanhar os valores.</p><div id="listaCompras" class="empty">Nenhuma compra emprestada cadastrada.</div></div>
+<div class="card"><h2>Resumo mensal por pessoa</h2><label class="small" for="mesEmprestimos">Mês de referência</label><input type="month" id="mesEmprestimos" onchange="atualizarResumoMensalEmprestimos()"><p class="small">Veja quanto cada pessoa tem previsto para pagar neste mês. Toque no nome para conferir as compras e parcelas.</p><div id="listaMensalEmprestimos" class="empty">Nenhuma parcela prevista neste mês.</div></div>
+<div class="card"><h2>Resumo geral por pessoa</h2><p class="small">Toque no nome para abrir todas as compras individuais e acompanhar os valores.</p><div id="listaCompras" class="empty">Nenhuma compra emprestada cadastrada.</div></div>
 </section>
 <p class="muted" style="text-align:center">Controle Fácil • Seus controles separados 🌷</p>
 </main>
@@ -29,7 +30,7 @@
 const categoriasPadrao=['Salário','Renda extra','Mercado','Alimentação','Transporte','Moradia','Água','Energia','Internet','Saúde','Farmácia','Beleza','Vestuário','Lazer','Academia','Educação','Assinaturas','Contas fixas','Presentes','Outros'];
 let lancamentos=JSON.parse(localStorage.getItem('cf_lancamentos')||'[]');let rascunhos=JSON.parse(localStorage.getItem('cf_rascunhos')||'[]');let categorias=JSON.parse(localStorage.getItem('cf_categorias')||'null')||[...categoriasPadrao];let compras=JSON.parse(localStorage.getItem('cf_compras_emprestadas')||'[]');
 const dinheiro=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const hoje=new Date();const mesAtual=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0');
-document.getElementById('mesResumo').value=mesAtual;document.getElementById('data').value=hoje.toISOString().slice(0,10);document.getElementById('dataCompra').value=hoje.toISOString().slice(0,10);
+document.getElementById('mesResumo').value=mesAtual;document.getElementById('data').value=hoje.toISOString().slice(0,10);document.getElementById('dataCompra').value=hoje.toISOString().slice(0,10);document.getElementById('mesEmprestimos').value=mesAtual;
 function abrirAba(nome){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));document.getElementById(nome).classList.add('active');document.getElementById(nome==='resumo'?'tabResumo':nome==='cartoes'?'tabCartoes':'tabChat').classList.add('active');if(nome==='cartoes')atualizarCompras();else if(nome==='chat')atualizarRascunhos();else atualizarResumo();}
 function atualizarCategorias(){let campo=document.getElementById('categoria'),sel=campo.value;campo.innerHTML='<option value="">Selecione uma categoria</option>';categorias.forEach(n=>{let o=document.createElement('option');o.value=n;o.textContent=n;campo.appendChild(o)});if(categorias.includes(sel))campo.value=sel;}
 function cadastrarCategoria(){let nome=prompt('Digite o nome da nova categoria:');if(nome===null)return;nome=nome.trim();if(!nome){alert('Digite um nome.');return}if(categorias.some(c=>c.toLowerCase()===nome.toLowerCase())){alert('Essa categoria já existe.');return}categorias.push(nome);categorias.sort((a,b)=>a.localeCompare(b,'pt-BR'));localStorage.setItem('cf_categorias',JSON.stringify(categorias));atualizarCategorias();document.getElementById('categoria').value=nome;}
@@ -85,7 +86,7 @@ function marcarParcela(id,indice){
  localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();
 }
 function atualizarCompras(){
- compras.forEach(prepararParcelas);
+ compras.forEach(prepararParcelas);atualizarResumoMensalEmprestimos();
  let total=compras.reduce((s,c)=>s+Number(c.valor||0),0),receber=compras.reduce((s,c)=>s+Math.max(0,Number(c.valor||0)-Number(c.recebido||0)),0);
  document.getElementById('totalEmprestado').textContent=dinheiro(total);document.getElementById('totalReceber').textContent=dinheiro(receber);
  let area=document.getElementById('listaCompras');area.innerHTML='';
@@ -115,6 +116,38 @@ function atualizarCompras(){
    detalhes.append(item);
   });
   bloco.append(cab,info,detalhes);area.append(bloco);
+ });
+}
+
+
+function atualizarResumoMensalEmprestimos(){
+ let campo=document.getElementById('mesEmprestimos');if(!campo)return;
+ let mes=campo.value||mesAtual,area=document.getElementById('listaMensalEmprestimos');if(!area)return;
+ area.innerHTML='';let grupos=new Map();
+ compras.forEach(c=>{
+  let parcelas=prepararParcelas(c),pessoa=(c.pessoa||'').trim()||'Sem identificação';
+  let doMes=parcelas.map((p,i)=>({...p,indice:i,total:parcelas.length,descricao:c.descricao||'Compra sem descrição',cartao:c.cartao||'—',id:c.id})).filter(p=>p.mes===mes);
+  if(doMes.length){if(!grupos.has(pessoa))grupos.set(pessoa,[]);grupos.get(pessoa).push(...doMes)}
+ });
+ if(!grupos.size){area.textContent='Nenhuma parcela prevista neste mês.';return}
+ [...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')).forEach(([pessoa,parcelas])=>{
+  let total=parcelas.reduce((s,p)=>s+Number(p.valor||0),0),pendente=parcelas.filter(p=>!p.paga).reduce((s,p)=>s+Number(p.valor||0),0),pago=total-pendente;
+  let bloco=document.createElement('div');bloco.style.borderBottom='1px solid #f1e4e9';bloco.style.padding='10px 0';
+  let cab=document.createElement('button');cab.type='button';cab.className='full subbtn';cab.style.display='flex';cab.style.justifyContent='space-between';cab.style.alignItems='center';cab.style.textAlign='left';cab.style.gap='8px';
+  let nome=document.createElement('span');nome.textContent=pessoa+' — '+dinheiro(total);let seta=document.createElement('span');seta.textContent='＋';cab.append(nome,seta);
+  let resumo=document.createElement('div');resumo.className='small';resumo.style.margin='7px 2px';resumo.textContent='Pendente: '+dinheiro(pendente)+' • Recebido: '+dinheiro(pago);
+  let detalhes=document.createElement('div');detalhes.hidden=true;detalhes.style.padding='4px 0 2px 10px';
+  cab.onclick=()=>{detalhes.hidden=!detalhes.hidden;seta.textContent=detalhes.hidden?'＋':'−'};
+  parcelas.forEach(p=>{
+   let item=document.createElement('div');item.style.padding='8px 0';item.style.borderTop='1px solid #f5e8ed';
+   let nomeCompra=document.createElement('strong');nomeCompra.textContent=p.descricao;
+   let info=document.createElement('div');info.className='small';info.textContent=p.cartao+' • Parcela '+(p.indice+1)+'/'+p.total+(p.indice===p.total-1?' • Última parcela':'');
+   let linha=document.createElement('div');linha.style.display='flex';linha.style.justifyContent='space-between';linha.style.alignItems='center';linha.style.gap='8px';linha.style.marginTop='5px';
+   let valor=document.createElement('strong');valor.textContent=dinheiro(p.valor);
+   let btn=document.createElement('button');btn.className=p.paga?'subbtn':'full';btn.style.width='auto';btn.style.padding='8px 10px';btn.textContent=p.paga?'✓ Paga':'Marcar como paga';btn.onclick=()=>marcarParcela(p.id,p.indice);
+   linha.append(valor,btn);item.append(nomeCompra,info,linha);detalhes.append(item);
+  });
+  bloco.append(cab,resumo,detalhes);area.append(bloco);
  });
 }
 
