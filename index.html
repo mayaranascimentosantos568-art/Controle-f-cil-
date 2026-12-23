@@ -60,30 +60,63 @@ function interpretarAnotacao(r){
  return {tipo,valor:Number.isFinite(valor)&&valor>0?valor:null,descricao:descricao||texto,categoria,data,temSinal:!!m};
 }
 function mostrarFinalizacao(id,container){let r=rascunhos.find(x=>x.id===id);if(!r)return;let old=container.querySelector('.final-form');if(old){old.remove();return}let sug=interpretarAnotacao(r);let f=document.createElement('div');f.className='final-form';f.style.marginTop='12px';f.style.padding='12px';f.style.background='#fff7fa';f.style.borderRadius='12px';let title=document.createElement('strong');title.textContent='Confira seu lançamento';let hint=document.createElement('p');hint.className='small';hint.textContent=sug.temSinal?'Preenchemos os campos com base no sinal e no valor da sua anotação. Confira antes de salvar.':'Não encontramos + ou − antes do valor. Confira o tipo e complete os dados.';let desc=document.createElement('label');desc.className='small';desc.textContent='Descrição';let di=document.createElement('input');di.value=sug.descricao;let type=document.createElement('select');type.innerHTML='<option value="expense">Despesa (−)</option><option value="income">Receita (+)</option>';type.value=sug.tipo;let cat=document.createElement('select');cat.innerHTML='<option value="">Selecione a categoria</option>';categorias.forEach(c=>{let o=document.createElement('option');o.value=c;o.textContent=c;cat.append(o)});cat.value=sug.categoria;let val=document.createElement('input');val.type='number';val.min='0.01';val.step='0.01';val.placeholder='Valor em R$';val.value=sug.valor??'';let date=document.createElement('input');date.type='date';date.value=sug.data;f.append(title,hint,desc,di);[['Tipo',type],['Categoria',cat],['Valor (R$)',val],['Data da anotação',date]].forEach(([label,el])=>{let l=document.createElement('label');l.className='small';l.textContent=label;f.append(l,el)});let save=document.createElement('button');save.className='full';save.textContent='Salvar no resumo mensal';save.style.marginTop='8px';save.onclick=()=>{let valor=Number(val.value);if(!di.value.trim()||!cat.value||valor<=0||!date.value){alert('Confira descrição, categoria, valor e data.');return}lancamentos.push({descricao:di.value.trim(),categoria:cat.value,valor,tipo:type.value,data:date.value});localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));rascunhos=rascunhos.filter(x=>x.id!==id);localStorage.setItem('cf_rascunhos',JSON.stringify(rascunhos));atualizarRascunhos();atualizarResumo();alert('Lançamento finalizado e incluído no resumo!')};f.append(save);container.append(f)}
+function prepararParcelas(c){
+ let qtd=Math.max(1,parseInt(c.parcelas,10)||1);
+ if(!Array.isArray(c.parcelasDetalhes)||c.parcelasDetalhes.length!==qtd){
+  let base=Math.floor((Number(c.valor||0)/qtd)*100)/100,resto=Math.round((Number(c.valor||0)-base*qtd)*100)/100;
+  let data=new Date((c.data||hoje.toISOString().slice(0,10))+'T12:00:00');
+  let pagtoRestante=Number(c.recebido||0);
+  c.parcelasDetalhes=Array.from({length:qtd},(_,i)=>{
+   let dt=new Date(data.getFullYear(),data.getMonth()+i,1,12);
+   let valor=Number((base+(i===qtd-1?resto:0)).toFixed(2));
+   let paga=pagtoRestante>=valor-0.001;
+   if(paga)pagtoRestante-=valor;
+   return {valor,mes:dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'),paga};
+  });
+  localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));
+ }
+ return c.parcelasDetalhes;
+}
+function marcarParcela(id,indice){
+ let c=compras.find(x=>x.id===id);if(!c)return;
+ let ps=prepararParcelas(c),p=ps[indice];if(!p)return;
+ p.paga=!p.paga;
+ c.recebido=Number(ps.filter(x=>x.paga).reduce((s,x)=>s+Number(x.valor||0),0).toFixed(2));
+ localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();
+}
 function atualizarCompras(){
+ compras.forEach(prepararParcelas);
  let total=compras.reduce((s,c)=>s+Number(c.valor||0),0),receber=compras.reduce((s,c)=>s+Math.max(0,Number(c.valor||0)-Number(c.recebido||0)),0);
  document.getElementById('totalEmprestado').textContent=dinheiro(total);document.getElementById('totalReceber').textContent=dinheiro(receber);
  let area=document.getElementById('listaCompras');area.innerHTML='';
  if(!compras.length){area.textContent='Nenhuma compra emprestada cadastrada.';return}
- let grupos=new Map();
- compras.forEach(c=>{let chave=(c.pessoa||'').trim()||'Sem identificação';if(!grupos.has(chave))grupos.set(chave,[]);grupos.get(chave).push(c)});
- [...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')).forEach(([pessoa,itens],indice)=>{
+ let grupos=new Map();compras.forEach(c=>{let chave=(c.pessoa||'').trim()||'Sem identificação';if(!grupos.has(chave))grupos.set(chave,[]);grupos.get(chave).push(c)});
+ [...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')).forEach(([pessoa,itens])=>{
   let soma=itens.reduce((s,c)=>s+Number(c.valor||0),0),pago=itens.reduce((s,c)=>s+Number(c.recebido||0),0),falta=Math.max(0,soma-pago);
   let bloco=document.createElement('div');bloco.style.borderBottom='1px solid #f1e4e9';bloco.style.padding='10px 0';
   let cab=document.createElement('button');cab.type='button';cab.className='full subbtn';cab.style.display='flex';cab.style.justifyContent='space-between';cab.style.alignItems='center';cab.style.textAlign='left';cab.style.gap='8px';
   let nome=document.createElement('span');nome.textContent=pessoa+' — '+dinheiro(soma);let seta=document.createElement('span');seta.textContent='＋';cab.append(nome,seta);
   let info=document.createElement('div');info.className='small';info.style.margin='7px 2px';info.textContent=itens.length+' compra(s) • Recebido: '+dinheiro(pago)+' • Falta receber: '+dinheiro(falta);
-  let detalhes=document.createElement('div');detalhes.hidden=true;detalhes.style.padding='4px 0 2px 10px';
-  cab.onclick=()=>{detalhes.hidden=!detalhes.hidden;seta.textContent=detalhes.hidden?'＋':'−'};
+  let detalhes=document.createElement('div');detalhes.hidden=true;detalhes.style.padding='4px 0 2px 10px';cab.onclick=()=>{detalhes.hidden=!detalhes.hidden;seta.textContent=detalhes.hidden?'＋':'−'};
   [...itens].sort((a,b)=>(b.data||'').localeCompare(a.data||'')).forEach(c=>{
-   let pendente=Math.max(0,Number(c.valor||0)-Number(c.recebido||0));let item=document.createElement('div');item.style.padding='10px 0';item.style.borderTop='1px solid #f5e8ed';
-   let titulo=document.createElement('strong');titulo.textContent=c.descricao||'Compra sem descrição';let linha=document.createElement('div');linha.className='small';linha.textContent='Cartão: '+(c.cartao||'—')+' • Data: '+(c.data||'—')+' • Parcelas: '+(c.parcelas||1)+'x';
-   let valores=document.createElement('div');valores.className='small';valores.style.margin='5px 0';valores.textContent='Valor: '+dinheiro(c.valor)+' • Recebido: '+dinheiro(c.recebido)+' • Falta: '+dinheiro(pendente);
-   let btn=document.createElement('button');btn.className='subbtn';btn.textContent=pendente>0?'Registrar devolução':'Quitado';btn.disabled=pendente===0;btn.onclick=()=>registrarRecebimento(c.id);
-   item.append(titulo,linha,valores,btn);detalhes.append(item);
+   let ps=prepararParcelas(c),pendente=Math.max(0,Number(c.valor||0)-Number(c.recebido||0));
+   let item=document.createElement('div');item.style.padding='10px 0';item.style.borderTop='1px solid #f5e8ed';
+   let titulo=document.createElement('strong');titulo.textContent=c.descricao||'Compra sem descrição';let linha=document.createElement('div');linha.className='small';linha.textContent='Cartão: '+(c.cartao||'—')+' • Compra: '+(c.data||'—');
+   let valores=document.createElement('div');valores.className='small';valores.style.margin='5px 0';valores.textContent='Total: '+dinheiro(c.valor)+' • Recebido: '+dinheiro(c.recebido)+' • Falta: '+dinheiro(pendente);
+   let tituloParcelas=document.createElement('div');tituloParcelas.style.fontWeight='bold';tituloParcelas.style.margin='10px 0 4px';tituloParcelas.textContent='Parcelas';
+   item.append(titulo,linha,valores,tituloParcelas);
+   ps.forEach((p,i)=>{
+    let [ano,mes]=p.mes.split('-');let rotulo=String(mes).padStart(2,'0')+'/'+ano;let ultima=i===ps.length-1;
+    let linhaP=document.createElement('div');linhaP.style.display='flex';linhaP.style.justifyContent='space-between';linhaP.style.alignItems='center';linhaP.style.gap='8px';linhaP.style.padding='8px 0';linhaP.style.borderTop='1px solid #f7edf1';
+    let texto=document.createElement('div');texto.style.fontSize='13px';let forte=document.createElement('strong');forte.textContent=(i+1)+'/'+ps.length+(ultima?' • Última parcela':'');let detalhe=document.createElement('div');detalhe.className='muted';detalhe.textContent=rotulo+' • '+dinheiro(p.valor);texto.append(forte,detalhe);
+    let btn=document.createElement('button');btn.className=p.paga?'subbtn':'full';btn.style.width='auto';btn.style.padding='8px 10px';btn.textContent=p.paga?'✓ Paga':'Marcar como paga';btn.onclick=()=>marcarParcela(c.id,i);
+    linhaP.append(texto,btn);item.append(linhaP);
+   });
+   detalhes.append(item);
   });
   bloco.append(cab,info,detalhes);area.append(bloco);
  });
 }
+
 atualizarCategorias();atualizarResumo();atualizarCompras();atualizarRascunhos();
 </script></body></html>
