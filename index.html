@@ -7,7 +7,7 @@
 <main>
 <div class="tabs"><button id="tabResumo" class="active" onclick="abrirAba('resumo')">📊 Resumo mensal</button><button id="tabCategorias" onclick="abrirAba('categoriasPage')">📁 Categorias</button><button id="tabCartoes" onclick="abrirAba('cartoes')">💳 Cartões emprestados</button><button id="tabChat" onclick="abrirAba('chat')">💬 Meu chat</button></div>
 <section id="resumo" class="page active">
-<div class="card"><div class="label">RESUMO DO MÊS</div><label class="small" for="mesResumo">Mês de referência</label><input type="month" id="mesResumo" onchange="atualizarResumo()"><div class="grid"><div><span class="label">💰 Quanto recebi</span><div class="value green" id="receitasMes">R$ 0,00</div><div class="muted">Salário e outras entradas lançadas.</div></div><div><span class="label">🛍️ Quanto tenho de despesas</span><div class="value red" id="despesasMes">R$ 0,00</div><div class="muted">Gastos e parcelas previstos neste mês.</div></div><div><span class="label">💚 Quanto vai sobrar</span><div class="value green" id="saldoMes">R$ 0,00</div><div class="muted">O que sobra depois de descontar as despesas.</div></div><div><span class="label">✓ Quanto já paguei</span><div class="value" id="despesasPagas">R$ 0,00</div><div class="muted">Despesas que já foram confirmadas como pagas.</div></div></div><p class="muted">As parcelas do mês entram em “Quanto tenho de despesas”. Quando você marcar uma parcela como paga, ela também será somada em “Quanto já paguei”.</p></div>
+<div class="card"><div class="label">RESUMO DO MÊS</div><label class="small" for="mesResumo">Mês de referência</label><input type="month" id="mesResumo" onchange="atualizarResumo();atualizarPainelFaturasCartoes()"><div class="grid"><div><span class="label">💰 Quanto recebi</span><div class="value green" id="receitasMes">R$ 0,00</div><div class="muted">Salário e outras entradas lançadas.</div></div><div><span class="label">🛍️ Quanto tenho de despesas</span><div class="value red" id="despesasMes">R$ 0,00</div><div class="muted">Gastos e parcelas previstos neste mês.</div></div><div><span class="label">💚 Quanto vai sobrar</span><div class="value green" id="saldoMes">R$ 0,00</div><div class="muted">O que sobra depois de descontar as despesas.</div></div><div><span class="label">✓ Quanto já paguei</span><div class="value" id="despesasPagas">R$ 0,00</div><div class="muted">Despesas que já foram confirmadas como pagas.</div></div></div><p class="muted">As parcelas do mês entram em “Quanto tenho de despesas”. Quando você marcar uma parcela como paga, ela também será somada em “Quanto já paguei”.</p></div>
 
 <div class="card"><h2>Gastos por categoria</h2><div id="relatorioCategorias" class="empty">Nenhuma despesa cadastrada neste mês.</div></div>
 <div class="card"><h2>Meus lançamentos</h2><p class="small">Cadastre receitas e despesas no mesmo lugar. Ao escolher despesa, informe a forma de pagamento; se parcelar, as parcelas serão distribuídas nos meses seguintes.</p>
@@ -178,26 +178,35 @@ function marcarParcela(id,indice){
 function atualizarPainelFaturasCartoes(){
  let area=document.getElementById('painelFaturasCartoes');if(!area)return;area.innerHTML='';
  if(!cartoesPessoais.length){area.textContent='Cadastre seus cartões pessoais para visualizar as faturas.';return}
+ let mes=document.getElementById('mesResumo')?.value||mesAtual;
  cartoesPessoais.forEach(c=>{
-  let propriasAvulsas=lancamentos.filter(x=>x.tipo==='expense'&&x.forma==='Cartão de crédito'&&x.cartao===c.nome&&x.pago!==true).reduce((s,x)=>s+Number(x.valor||0),0);
-  let propriasParceladas=parcelamentosPessoais.filter(p=>p.cartao===c.nome).reduce((s,p)=>{let total=Number(p.valorTotalCompra||p.valor*Number(p.quantidade||1));let quitado=(p.parcelasDetalhes||[]).reduce((a,x)=>a+(x.paga?Number(p.valor||0):0),0);return s+Math.max(0,total-quitado)},0);
+  let propriasAvulsas=lancamentos.filter(x=>x.tipo==='expense'&&x.forma==='Cartão de crédito'&&x.cartao===c.nome&&x.pago!==true&&(x.data||'').slice(0,7)===mes).reduce((s,x)=>s+Number(x.valor||0),0);
+  let propriasParceladas=parcelamentosPessoais.reduce((s,p)=>{
+   if(p.cartao!==c.nome)return s;
+   let inicio=new Date(p.inicio+'-01T12:00:00'),alvo=new Date(mes+'-01T12:00:00');
+   let idx=(alvo.getFullYear()-inicio.getFullYear())*12+(alvo.getMonth()-inicio.getMonth());
+   if(idx<0||idx>=Number(p.quantidade||1))return s;
+   let detalhe=p.parcelasDetalhes?.[idx];return s+((detalhe?.paga)?0:Number(detalhe?.valor??p.valor)||0);
+  },0);
   let minhas=propriasAvulsas+propriasParceladas;
   let emprestadas=compras.filter(x=>x.cartao===c.nome);
-  let totalTerceiros=emprestadas.reduce((s,x)=>s+Number(x.valor||0),0);
-  let recebido=emprestadas.reduce((s,x)=>s+Number(x.recebido||0),0);
+  let parcelasMes=emprestadas.flatMap(x=>prepararParcelas(x).filter(p=>p.mes===mes).map(p=>({compra:x,parcela:p})));
+  let totalTerceiros=parcelasMes.reduce((s,z)=>s+Number(z.parcela.valor||0),0);
+  let recebido=parcelasMes.filter(z=>z.parcela.paga).reduce((s,z)=>s+Number(z.parcela.valor||0),0);
   let falta=Math.max(0,totalTerceiros-recebido);
   let totalFatura=minhas+totalTerceiros;
-  let usado=Math.min(Number(c.limite)||0,totalFatura);
-  let disponivel=Number(c.limite||0)-totalFatura;
+  let comprometido=gastoCartao(c.nome);
+  let disponivel=Number(c.limite||0)-comprometido;
   let box=document.createElement('div');box.style.padding='12px 0';box.style.borderBottom='1px solid #f1e4e9';
-  let h=document.createElement('strong');h.textContent=c.nome;h.style.fontSize='17px';
+  let h=document.createElement('strong');h.textContent=c.nome+' • Fatura de '+mes;h.style.fontSize='17px';
   let grid=document.createElement('div');grid.className='small';grid.style.display='grid';grid.style.gridTemplateColumns='1fr 1fr';grid.style.gap='8px';grid.style.margin='10px 0';
-  [['Suas compras',minhas],['Compras de terceiros',totalTerceiros],['Já recebido',recebido],['Falta receber',falta]].forEach(([label,val])=>{let d=document.createElement('div');let l=document.createElement('div');l.className='muted';l.textContent=label;let v=document.createElement('b');v.textContent=dinheiro(val);d.append(l,v);grid.append(d)});
+  [['Suas compras neste mês',minhas],['Parcelas de terceiros neste mês',totalTerceiros],['Já recebido neste mês',recebido],['Falta receber neste mês',falta]].forEach(([label,val])=>{let d=document.createElement('div');let l=document.createElement('div');l.className='muted';l.textContent=label;let v=document.createElement('b');v.textContent=dinheiro(val);d.append(l,v);grid.append(d)});
   let linha=document.createElement('div');linha.style.display='flex';linha.style.justifyContent='space-between';linha.style.padding='8px 0';linha.style.borderTop='1px solid #f1e4e9';let a=document.createElement('b');a.textContent='Total da fatura estimada';let b=document.createElement('b');b.textContent=dinheiro(totalFatura);linha.append(a,b);
-  let lim=document.createElement('div');lim.className='small';lim.textContent='Limite: '+dinheiro(c.limite)+' • Disponível estimado: '+dinheiro(disponivel);
+  let lim=document.createElement('div');lim.className='small';lim.textContent='Limite: '+dinheiro(c.limite)+' • Comprometido total: '+dinheiro(comprometido)+' • Disponível estimado: '+dinheiro(disponivel);
   let people=document.createElement('div');people.style.marginTop='8px';
-  if(!emprestadas.length){let t=document.createElement('div');t.className='muted';t.textContent='Nenhuma compra emprestada neste cartão.';people.append(t)}
-  else emprestadas.forEach(x=>{let row=document.createElement('div');row.style.display='flex';row.style.justifyContent='space-between';row.style.gap='8px';row.style.padding='5px 0';let name=document.createElement('span');name.textContent=x.pessoa+' • '+dinheiro(x.valor);let status=document.createElement('span');status.style.fontWeight='bold';status.style.color=Number(x.recebido)>=Number(x.valor)?'#218653':'#b66a18';status.textContent=Number(x.recebido)>=Number(x.valor)?'Pago':'Falta '+dinheiro(Number(x.valor)-Number(x.recebido));row.append(name,status);people.append(row)});
+  let porPessoa=new Map();parcelasMes.forEach(z=>{let nome=z.compra.pessoa||'Sem identificação';let v=porPessoa.get(nome)||{total:0,recebido:0};v.total+=Number(z.parcela.valor||0);if(z.parcela.paga)v.recebido+=Number(z.parcela.valor||0);porPessoa.set(nome,v)});
+  if(!porPessoa.size){let t=document.createElement('div');t.className='muted';t.textContent='Nenhuma parcela de terceiros neste mês.';people.append(t)}
+  else porPessoa.forEach((v,nome)=>{let row=document.createElement('div');row.style.display='flex';row.style.justifyContent='space-between';row.style.gap='8px';row.style.padding='5px 0';let name=document.createElement('span');name.textContent=nome+' • '+dinheiro(v.total);let status=document.createElement('span');status.style.fontWeight='bold';status.style.color=v.recebido>=v.total?'#218653':'#b66a18';status.textContent=v.recebido>=v.total?'Pago':'Falta '+dinheiro(v.total-v.recebido);row.append(name,status);people.append(row)});
   box.append(h,grid,linha,lim,people);area.append(box);
  });
 }
