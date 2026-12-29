@@ -111,7 +111,7 @@ function renderizarListaGeral(mes,lista,parcelas){
  let area=document.getElementById('listaGeralMes');if(!area)return;area.innerHTML='';let itens=[];
  lista.forEach(x=>itens.push({data:x.data,descricao:x.descricao,categoria:x.categoria,valor:Number(x.valor),tipo:x.tipo,forma:x.forma||'',origem:x.cartao||'',paga:x.tipo==='income'||x.pago!==false,kind:'lancamento',idLancamento:lancamentos.indexOf(x)}));
  parcelas.forEach(p=>itens.push({data:mes+'-01',descricao:p.descricao+' • Parcela '+p.numero+'/'+p.total,categoria:p.categoria,valor:Number(p.valor),tipo:'expense',forma:p.forma||'',origem:p.origem||p.cartao||'',paga:!!p.paga,kind:'parcela',id:p.id,indice:p.indice}));
- itens.sort((a,b)=>(a.data||'').localeCompare(b.data||''));if(!itens.length){area.textContent='Nenhum lançamento neste mês.';return}
+ itens.sort((a,b)=>(b.data||'').localeCompare(a.data||''));if(!itens.length){area.textContent='Nenhum lançamento neste mês.';return}
  itens.forEach(x=>{let d=document.createElement('div');d.className='item';let info=document.createElement('div');info.style.flex='1';let nome=document.createElement('strong');nome.textContent=x.descricao;let meta=document.createElement('div');meta.className='muted';meta.textContent=x.categoria+' • '+(x.data||mes)+(x.forma?' • '+x.forma:'')+(x.origem?' • '+x.origem:'');let valor=document.createElement('div');valor.className=x.tipo==='income'?'green':'red';valor.style.fontWeight='bold';valor.textContent=(x.tipo==='income'?'+ ':'− ')+dinheiro(x.valor);info.append(nome,meta,valor);d.append(info);
  if(x.kind==='parcela'){let btn=document.createElement('button');btn.className=x.paga?'subbtn':'full';btn.style.width='auto';btn.style.padding='8px 10px';btn.textContent=x.paga?'✓ Paga':'Marcar como paga';btn.onclick=()=>marcarParcelaPessoal(x.id,x.indice);d.append(btn);let acoes=document.createElement('div');acoes.className='action-row';let editar=document.createElement('button');editar.className='edit-btn';editar.textContent='Editar parcelamento';editar.onclick=()=>editarParcelamentoPessoal(x.id);let excluir=document.createElement('button');excluir.className='delete-btn';excluir.textContent='Excluir parcelamento';excluir.onclick=()=>excluirParcelamentoPessoal(x.id);acoes.append(editar,excluir);info.append(acoes)}else{let status=document.createElement('span');status.className='pill';status.textContent=x.tipo==='income'?'＋ Receita':(x.paga?'✓ Pago':'Pendente');d.append(status);let acoes=document.createElement('div');acoes.className='action-row';let editar=document.createElement('button');editar.className='edit-btn';editar.textContent='Editar';editar.onclick=()=>editarLancamento(x.idLancamento);let excluir=document.createElement('button');excluir.className='delete-btn';excluir.textContent='Excluir';excluir.onclick=()=>excluirLancamento(x.idLancamento);acoes.append(editar,excluir);info.append(acoes)}area.append(d)});
 }
@@ -185,7 +185,7 @@ function atualizarResumoCategorias(){
     let itens=[];
     lancamentos.forEach((x,i)=>{if(x.tipo==='expense'&&x.categoria===cat&&(x.data||'').slice(0,7)===mes)itens.push({data:x.data,descricao:x.descricao,valor:Number(x.valor),forma:x.forma||'',cartao:x.cartao||'',status:(x.forma==='Cartão de crédito'&&x.pago===false)?'Pendente':'Pago',indice:i,kind:'lancamento'})});
     parcelamentosPessoais.forEach((p)=>{if(p.categoria!==cat)return;let n=Number(p.quantidade)||1;for(let k=0;k<n;k++){let dt=new Date((p.inicio||mes)+'-01T12:00:00');dt.setMonth(dt.getMonth()+k);let m=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');if(m!==mes)continue;let pd=p.parcelasDetalhes?.[k]||{};itens.push({data:m+'-'+String(dt.getDate()).padStart(2,'0'),descricao:(p.descricao||'Parcelamento')+' • Parcela '+(k+1)+'/'+n,valor:Number(p.valor),forma:p.forma||'',cartao:p.cartao||'',status:pd.paga?'Pago':'Pendente',id:p.id,kind:'parcela'})}});
-    itens.sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+    itens.sort((a,b)=>(b.data||'').localeCompare(a.data||''));
     if(!itens.length){let vazio=document.createElement('p');vazio.className='muted';vazio.textContent='Nenhum lançamento nesta categoria neste mês.';detalhe.append(vazio)}
     itens.forEach(x=>{let linha=document.createElement('div');linha.style.cssText='padding:10px 0;border-bottom:1px solid #f0dce5;';let cabLinha=document.createElement('div');cabLinha.style.cssText='display:flex;justify-content:space-between;gap:8px;align-items:flex-start;';let info=document.createElement('div');let desc=document.createElement('strong');desc.textContent=x.descricao;let data=document.createElement('div');data.className='muted';let partes=(x.data||'').split('-');data.textContent=(partes.length===3?partes[2]+'/'+partes[1]+'/'+partes[0]:x.data)+(x.forma?' • '+x.forma:'')+(x.cartao?' • '+x.cartao:'');info.append(desc,data);let valor=document.createElement('b');valor.textContent=dinheiro(x.valor);cabLinha.append(info,valor);let status=document.createElement('div');status.style.cssText='font-size:12px;margin-top:4px;color:'+(x.status==='Pago'?'#27845b':'#c43d52');status.textContent=x.status==='Pago'?'✓ Pago':'● Pendente';linha.append(cabLinha,status);
      let acoes=document.createElement('div');acoes.className='action-row';acoes.style.marginTop='7px';if(x.kind==='lancamento'){let ed=document.createElement('button');ed.className='edit-btn';ed.textContent='Editar';ed.onclick=()=>editarLancamento(x.indice);let del=document.createElement('button');del.className='delete-btn';del.textContent='Excluir';del.onclick=()=>excluirLancamento(x.indice);acoes.append(ed,del)}else{let ed=document.createElement('button');ed.className='edit-btn';ed.textContent='Editar parcelamento';ed.onclick=()=>editarParcelamentoPessoal(x.id);let del=document.createElement('button');del.className='delete-btn';del.textContent='Excluir parcelamento';del.onclick=()=>excluirParcelamentoPessoal(x.id);acoes.append(ed,del)}linha.append(acoes);detalhe.append(linha)});
@@ -294,11 +294,25 @@ function atualizarPainelFaturasCartoes(){
   let pagar=document.createElement('button');pagar.className='full';pagar.style.marginTop='8px';pagar.textContent=quitada[chaveFatura]?'Desfazer pagamento da fatura':'Marcar fatura como paga';
   pagar.onclick=()=>{
    let mapa=JSON.parse(localStorage.getItem('cf_faturas_pagas')||'{}');
-   if(mapa[chaveFatura]){if(!confirm('Desfazer o pagamento desta fatura?'))return;delete mapa[chaveFatura]}
-   else{if(!confirm('Confirmar que a fatura de '+c.nome+' referente a '+formatarMesAno(mes)+' foi paga?'))return;mapa[chaveFatura]=true;
+   if(mapa[chaveFatura]){if(!confirm('Desfazer o pagamento desta fatura? A cobertura automática também será removida.'))return;delete mapa[chaveFatura];lancamentos=lancamentos.filter(x=>x.id!=='cobertura-'+chaveFatura);localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos))}
+   else{
+    if(!confirm('Confirmar que a fatura de '+c.nome+' referente a '+formatarMesAno(mes)+' foi paga?'))return;
+    // A pessoa pode não ter devolvido a parte dela. Essa diferença passa a ser uma despesa pessoal de cobertura.
+    let parcelasDeTerceiros=compras.filter(x=>x.cartao===c.nome).flatMap(x=>prepararParcelas(x).filter(par=>par.mes===mes).map(par=>({compra:x,parcela:par})));
+    let naoRecebido=parcelasDeTerceiros.filter(z=>!z.parcela.paga).reduce((tot,z)=>tot+Number(z.parcela.valor||0),0);
+    if(naoRecebido>0){
+     let idCobertura='cobertura-'+chaveFatura;
+     let existente=lancamentos.find(x=>x.id===idCobertura);
+     if(!existente){
+      let pessoas=[...new Set(parcelasDeTerceiros.filter(z=>!z.parcela.paga).map(z=>z.compra.pessoa||'Terceiro'))].join(', ');
+      let cat='Cobertura de terceiros';if(!categorias.includes(cat)){categorias.push(cat);localStorage.setItem('cf_categorias',JSON.stringify(categorias));atualizarCategorias()}
+      lancamentos.push({id:idCobertura,descricao:'Cobertura de terceiros não recebidos • '+pessoas, categoria:cat,valor:Number(naoRecebido.toFixed(2)),tipo:'expense',data:mes+'-28',forma:'Pagamento de fatura',cartao:c.nome,pago:true,automatico:true});
+      localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));
+     }
+    }
+    mapa[chaveFatura]=true;
     lancamentos.forEach(x=>{if(x.tipo==='expense'&&x.forma==='Cartão de crédito'&&x.cartao===c.nome&&(x.data||'').slice(0,7)===mes)x.pago=true});
     parcelamentosPessoais.forEach(p=>{if(p.cartao!==c.nome)return;let inicio=new Date(p.inicio+'-01T12:00:00'),alvo=new Date(mes+'-01T12:00:00');let idx=(alvo.getFullYear()-inicio.getFullYear())*12+(alvo.getMonth()-inicio.getMonth());if(idx>=0&&idx<Number(p.quantidade)){p.parcelasDetalhes=p.parcelasDetalhes||[];p.parcelasDetalhes[idx]={...(p.parcelasDetalhes[idx]||{}),paga:true}}});
-    // Quitação da fatura não significa que o terceiro reembolsou a compra. Mantém os recebimentos separados.
     localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));localStorage.setItem('cf_parcelamentos_pessoais',JSON.stringify(parcelamentosPessoais));localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));
    }
    localStorage.setItem('cf_faturas_pagas',JSON.stringify(mapa));atualizarResumo();atualizarResumoCategorias();atualizarCompras();
