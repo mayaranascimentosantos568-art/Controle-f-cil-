@@ -27,9 +27,8 @@
  <div class="card"><h2>Orçamento por categoria</h2><p class="small">Defina quanto pretende gastar por mês em cada categoria. O realizado soma despesas à vista, parcelas, financiamento e compras no cartão no mês selecionado.</p>
  <label class="small">Categoria</label><select id="orcamentoCategoria"></select>
  <label class="small">Orçamento mensal (R$)</label><input id="orcamentoValor" type="number" min="0" step="0.01" placeholder="Ex.: 500,00">
- <button class="full" onclick="salvarOrcamento()">Salvar orçamento</button>
+ <button class="full" onclick="salvarOrcamento()">Salvar orçamento</button><button type="button" class="full subbtn" onclick="abrirGerenciadorCategorias()">Editar ou excluir categorias</button>
  </div>
- <div class="card"><h2>Gerenciar categorias</h2><p class="small">Edite o nome ou exclua categorias cadastradas. A exclusão só é permitida quando não houver lançamentos ou orçamento vinculado.</p><div id="gerenciarCategorias"></div></div>
  <div class="card"><h2>Resumo por categoria</h2><p class="small">A coluna orçamento mostra sua meta; realizado mostra tudo que foi lançado naquela categoria.</p><div id="tabelaOrcamentos" class="empty">Nenhum dado neste mês.</div></div>
  <div class="card"><h2>Limites dos cartões pessoais</h2><p class="small">Acompanhe o limite utilizado e o disponível de cada cartão cadastrado.</p><div id="limitesCartoesCategorias" class="empty">Nenhum cartão cadastrado.</div></div>
  <div class="card"><h2>Lançamentos anteriores</h2><p class="small">Histórico recente de despesas, receitas, parcelas e financiamentos. Use o mês no Resumo mensal para consultar outro período.</p><div id="historicoGeral" class="empty">Nenhum lançamento anterior.</div></div>
@@ -118,13 +117,22 @@ function renderizarListaGeral(mes,lista,parcelas){
 }
 function editarLancamento(indice){
  let x=lancamentos[indice];if(!x)return;
- let descricao=prompt('Editar descrição:',x.descricao||'');if(descricao===null)return;
- let valorTxt=prompt('Editar valor (R$):',String(x.valor));if(valorTxt===null)return;
- let valor=Number(valorTxt.replace(',','.'));if(!descricao.trim()||!Number.isFinite(valor)||valor<=0){alert('Descrição ou valor inválido.');return}
- let data=prompt('Editar data (AAAA-MM-DD):',x.data||'');if(data===null)return;
- let categoria=prompt('Editar categoria:',x.categoria||'');if(categoria===null)return;
- x.descricao=descricao.trim();x.valor=valor;x.data=data;x.categoria=categoria.trim();
- localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));atualizarResumo();atualizarCartoesPessoais();atualizarPainelFaturasCartoes();
+ let tipo=prompt('Tipo: digite receita ou despesa',x.tipo==='income'?'receita':'despesa');if(tipo===null)return;
+ tipo=tipo.toLowerCase().trim();if(!['receita','despesa'].includes(tipo)){alert('Digite receita ou despesa.');return}
+ let descricao=prompt('Descrição:',x.descricao||'');if(descricao===null)return;
+ let valorTxt=prompt('Valor (R$):',String(x.valor));if(valorTxt===null)return;
+ let valor=Number(valorTxt.replace(',','.'));
+ let data=prompt('Data (AAAA-MM-DD):',x.data||'');if(data===null)return;
+ let categoria=prompt('Categoria:',x.categoria||'');if(categoria===null)return;
+ let forma=x.forma||'Receita',cartao=x.cartao||'';
+ if(tipo==='despesa'){
+  forma=prompt('Forma de pagamento (Pix, Dinheiro, Débito, Cartão de crédito, Boleto etc.):',forma==='Receita'?'Pix':forma);if(forma===null)return;
+  if(forma.toLowerCase().includes('cartão de crédito')){cartao=prompt('Cartão utilizado:',cartao|| (cartoesPessoais[0]?.nome||''));if(cartao===null)return}
+  else cartao='';
+ }else{forma='Receita';cartao=''}
+ if(!descricao.trim()||!Number.isFinite(valor)||valor<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(data)||!categoria.trim()){alert('Confira descrição, valor, data e categoria.');return}
+ Object.assign(x,{tipo:tipo==='receita'?'income':'expense',descricao:descricao.trim(),valor,data,categoria:categoria.trim(),forma,cartao,pago:forma==='Cartão de crédito'?(x.pago===true?true:false):true});
+ localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));atualizarResumo();atualizarCartoesPessoais();atualizarPainelFaturasCartoes();atualizarResumoCategorias();
 }
 function excluirLancamento(indice){if(!lancamentos[indice])return;if(!confirm('Tem certeza que deseja excluir este lançamento? Esta ação não pode ser desfeita.'))return;lancamentos.splice(indice,1);localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));atualizarResumo();atualizarCartoesPessoais();atualizarPainelFaturasCartoes();}
 function editarParcelamentoPessoal(id){
@@ -403,33 +411,37 @@ function excluirCartaoPessoal(nome){
  cartoesPessoais=cartoesPessoais.filter(x=>x.nome!==nome);localStorage.setItem('cf_cartoes_pessoais',JSON.stringify(cartoesPessoais));
  atualizarCartoesPessoais();atualizarSelectCartoes();atualizarResumoCategorias();
 }
-function renderizarGerenciadorCategorias(){
- let area=document.getElementById('gerenciarCategorias');if(!area)return;area.innerHTML='';
+function abrirGerenciadorCategorias(){
+ let existente=document.getElementById('modalCategorias');if(existente)existente.remove();
+ let modal=document.createElement('div');modal.id='modalCategorias';modal.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+ let caixa=document.createElement('div');caixa.style.cssText='background:white;border-radius:18px;padding:18px;width:min(100%,440px);max-height:85vh;overflow:auto;color:#49343e';
+ let titulo=document.createElement('h2');titulo.textContent='Editar categorias';let ajuda=document.createElement('p');ajuda.textContent='Escolha uma categoria para alterar o nome ou o orçamento, ou exclua quando não houver dados vinculados.';ajuda.className='small';let lista=document.createElement('div');
  categorias.forEach(cat=>{
-  let row=document.createElement('div');row.className='item';let nome=document.createElement('strong');nome.textContent=cat;
-  let a=document.createElement('div');a.className='action-row';
-  let ed=document.createElement('button');ed.className='edit-btn';ed.textContent='Editar';ed.onclick=()=>{
-   let novo=prompt('Novo nome para a categoria:',cat);if(novo===null)return;novo=novo.trim();
-   if(!novo){alert('Informe um nome.');return}if(novo!==cat&&categorias.some(x=>x.toLowerCase()===novo.toLowerCase())){alert('Já existe uma categoria com esse nome.');return}
-   categorias=categorias.map(x=>x===cat?novo:x);lancamentos.forEach(x=>{if(x.categoria===cat)x.categoria=novo});parcelamentosPessoais.forEach(x=>{if(x.categoria===cat)x.categoria=novo});
-   if(Object.prototype.hasOwnProperty.call(orcamentos,cat)){orcamentos[novo]=orcamentos[cat];delete orcamentos[cat]}
+  let linha=document.createElement('div');linha.className='item';linha.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';
+  let n=document.createElement('strong');n.textContent=cat;let a=document.createElement('div');a.className='action-row';
+  let e=document.createElement('button');e.className='edit-btn';e.textContent='Editar';e.onclick=()=>{
+   let nome=prompt('Nome da categoria:',cat);if(nome===null)return;nome=nome.trim();
+   let atual=Number(orcamentos[cat]||0);let orcTxt=prompt('Orçamento mensal (R$). Digite 0 para deixar sem orçamento:',String(atual).replace('.',','));if(orcTxt===null)return;let orc=Number(orcTxt.replace(',','.'));
+   if(!nome||!Number.isFinite(orc)||orc<0){alert('Confira o nome e o orçamento.');return}
+   if(nome!==cat&&categorias.some(v=>v.toLowerCase()===nome.toLowerCase())){alert('Já existe uma categoria com esse nome.');return}
+   categorias=categorias.map(v=>v===cat?nome:v);lancamentos.forEach(v=>{if(v.categoria===cat)v.categoria=nome});parcelamentosPessoais.forEach(v=>{if(v.categoria===cat)v.categoria=nome});
+   if(Object.prototype.hasOwnProperty.call(orcamentos,cat))delete orcamentos[cat];if(orc>0)orcamentos[nome]=orc;
    localStorage.setItem('cf_categorias',JSON.stringify(categorias));localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));localStorage.setItem('cf_parcelamentos_pessoais',JSON.stringify(parcelamentosPessoais));localStorage.setItem('cf_orcamentos',JSON.stringify(orcamentos));
-   
-function corrigirRecebimento(id){let c=compras.find(x=>x.id===id);if(!c)return;let txt=prompt('Informe o total correto já recebido (R$):',String(c.recebido||0));if(txt===null)return;let v=Number(txt.replace(',','.'));if(!Number.isFinite(v)||v<0||v>Number(c.valor)){alert('Informe um total entre zero e o valor da compra.');return}c.recebido=v;localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();}
-function excluirRecebimentos(id){let c=compras.find(x=>x.id===id);if(!c||!Number(c.recebido))return;if(!confirm('Apagar o total de recebimentos registrado para esta compra?'))return;c.recebido=0;localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();}
-function atualizarCartaoCompra(){let sel=document.getElementById('cartaoCompra');if(!sel)return;let atual=sel.value;let nomes=[...new Set(['Inter','Mais',...cartoesPessoais.map(c=>c.nome)])];sel.innerHTML='';nomes.forEach(n=>{let o=document.createElement('option');o.value=n;o.textContent=n;sel.append(o)});if(nomes.includes(atual))sel.value=atual;}
+   modal.remove();atualizarCategorias();atualizarResumo();atualizarResumoCategorias();abrirGerenciadorCategorias();
+  };
+  let d=document.createElement('button');d.className='delete-btn';d.textContent='Excluir';d.onclick=()=>{
+   let ligada=lancamentos.some(v=>v.categoria===cat)||parcelamentosPessoais.some(v=>v.categoria===cat)||Object.prototype.hasOwnProperty.call(orcamentos,cat);
+   if(ligada){alert('Esta categoria possui orçamento ou lançamentos. Edite ou remova esses vínculos antes de excluir.');return}
+   if(!confirm('Excluir a categoria '+cat+'?'))return;categorias=categorias.filter(v=>v!==cat);localStorage.setItem('cf_categorias',JSON.stringify(categorias));modal.remove();atualizarCategorias();atualizarResumoCategorias();abrirGerenciadorCategorias();
+  };
+  a.append(e,d);linha.append(n,a);lista.append(linha);
+ });
+ let fechar=document.createElement('button');fechar.className='full';fechar.textContent='Fechar';fechar.onclick=()=>modal.remove();
+ caixa.append(titulo,ajuda,lista,fechar);modal.append(caixa);modal.onclick=e=>{if(e.target===modal)modal.remove()};document.body.append(modal);
+}
+function renderizarGerenciadorCategorias(){}
 
 atualizarCategorias();atualizarResumo();atualizarResumoCategorias();
-  };
-  let del=document.createElement('button');del.className='delete-btn';del.textContent='Excluir';del.onclick=()=>{
-   let vinculada=lancamentos.some(x=>x.categoria===cat)||parcelamentosPessoais.some(x=>x.categoria===cat)||Object.prototype.hasOwnProperty.call(orcamentos,cat);
-   if(vinculada){alert('Esta categoria tem lançamentos, parcelamentos ou orçamento vinculado. Edite ou exclua os registros e o orçamento antes de removê-la.');return}
-   if(!confirm('Excluir a categoria '+cat+'?'))return;categorias=categorias.filter(x=>x!==cat);localStorage.setItem('cf_categorias',JSON.stringify(categorias));atualizarCategorias();atualizarResumoCategorias();
-  };
-  a.append(ed,del);row.append(nome,a);area.append(row);
- });
-}
-
 
 function corrigirRecebimento(id){let c=compras.find(x=>x.id===id);if(!c)return;let txt=prompt('Informe o total correto já recebido (R$):',String(c.recebido||0));if(txt===null)return;let v=Number(txt.replace(',','.'));if(!Number.isFinite(v)||v<0||v>Number(c.valor)){alert('Informe um total entre zero e o valor da compra.');return}c.recebido=v;localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();}
 function excluirRecebimentos(id){let c=compras.find(x=>x.id===id);if(!c||!Number(c.recebido))return;if(!confirm('Apagar o total de recebimentos registrado para esta compra?'))return;c.recebido=0;localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();}
