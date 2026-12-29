@@ -13,7 +13,7 @@
 <div class="card"><h2>Meus lançamentos</h2><p class="small">Cadastre receitas e despesas no mesmo lugar. Ao escolher despesa, informe a forma de pagamento; se parcelar, as parcelas serão distribuídas nos meses seguintes.</p>
 <label class="small">Descrição</label><input id="descricao" placeholder="Ex.: salário, mercado ou financiamento do carro">
 <label class="small">Tipo de lançamento</label><select id="tipo" onchange="alternarPagamento()"><option value="income">＋ Receita</option><option value="expense">− Despesa</option></select>
-<label class="small">Categoria</label><select id="categoria"><option value="">Selecione uma categoria</option></select><button type="button" class="full subbtn" onclick="cadastrarCategoria()">＋ Cadastrar nova categoria</button>
+<label class="small">Categoria</label><select id="categoria"><option value="">Selecione uma categoria</option></select><button type="button" class="full subbtn" onclick="cadastrarCategoria()">＋ Cadastrar nova categoria</button><button type="button" class="full subbtn" onclick="abrirGerenciadorCategorias()">✎ Editar categorias cadastradas</button>
 <label class="small">Valor (R$)</label><input id="valor" type="number" min="0.01" step="0.01" placeholder="0,00">
 <label class="small">Data</label><input id="data" type="date">
 <div id="pagamentoAvulsoCampos" style="display:none"><label class="small">Forma de pagamento</label><select id="formaPagamento" onchange="alternarPagamento()"><option value="Pix">Pix</option><option value="Cartão de crédito">Cartão de crédito</option><option value="Débito">Débito</option><option value="Débito automático">Débito automático</option><option value="Dinheiro">Dinheiro</option><option value="Boleto">Boleto</option><option value="Outro">Outro</option></select>
@@ -27,7 +27,7 @@
  <div class="card"><h2>Orçamento por categoria</h2><p class="small">Defina quanto pretende gastar por mês em cada categoria. O realizado soma despesas à vista, parcelas, financiamento e compras no cartão no mês selecionado.</p>
  <label class="small">Categoria</label><select id="orcamentoCategoria"></select>
  <label class="small">Orçamento mensal (R$)</label><input id="orcamentoValor" type="number" min="0" step="0.01" placeholder="Ex.: 500,00">
- <button class="full" onclick="salvarOrcamento()">Salvar orçamento</button><button type="button" class="full subbtn" onclick="abrirGerenciadorCategorias()">Editar ou excluir categorias</button>
+ <button class="full" onclick="salvarOrcamento()">Salvar orçamento</button>
  </div>
  <div class="card"><h2>Resumo por categoria</h2><p class="small">A coluna orçamento mostra sua meta; realizado mostra tudo que foi lançado naquela categoria.</p><div id="tabelaOrcamentos" class="empty">Nenhum dado neste mês.</div></div>
  <div class="card"><h2>Limites dos cartões pessoais</h2><p class="small">Acompanhe o limite utilizado e o disponível de cada cartão cadastrado.</p><div id="limitesCartoesCategorias" class="empty">Nenhum cartão cadastrado.</div></div>
@@ -117,22 +117,32 @@ function renderizarListaGeral(mes,lista,parcelas){
 }
 function editarLancamento(indice){
  let x=lancamentos[indice];if(!x)return;
- let tipo=prompt('Tipo: digite receita ou despesa',x.tipo==='income'?'receita':'despesa');if(tipo===null)return;
- tipo=tipo.toLowerCase().trim();if(!['receita','despesa'].includes(tipo)){alert('Digite receita ou despesa.');return}
- let descricao=prompt('Descrição:',x.descricao||'');if(descricao===null)return;
- let valorTxt=prompt('Valor (R$):',String(x.valor));if(valorTxt===null)return;
- let valor=Number(valorTxt.replace(',','.'));
- let data=prompt('Data (AAAA-MM-DD):',x.data||'');if(data===null)return;
- let categoria=prompt('Categoria:',x.categoria||'');if(categoria===null)return;
- let forma=x.forma||'Receita',cartao=x.cartao||'';
- if(tipo==='despesa'){
-  forma=prompt('Forma de pagamento (Pix, Dinheiro, Débito, Cartão de crédito, Boleto etc.):',forma==='Receita'?'Pix':forma);if(forma===null)return;
-  if(forma.toLowerCase().includes('cartão de crédito')){cartao=prompt('Cartão utilizado:',cartao|| (cartoesPessoais[0]?.nome||''));if(cartao===null)return}
-  else cartao='';
- }else{forma='Receita';cartao=''}
- if(!descricao.trim()||!Number.isFinite(valor)||valor<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(data)||!categoria.trim()){alert('Confira descrição, valor, data e categoria.');return}
- Object.assign(x,{tipo:tipo==='receita'?'income':'expense',descricao:descricao.trim(),valor,data,categoria:categoria.trim(),forma,cartao,pago:forma==='Cartão de crédito'?(x.pago===true?true:false):true});
- localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));atualizarResumo();atualizarCartoesPessoais();atualizarPainelFaturasCartoes();atualizarResumoCategorias();
+ let anterior=document.getElementById('modalEditarLancamento');if(anterior)anterior.remove();
+ let modal=document.createElement('div');modal.id='modalEditarLancamento';modal.style.cssText='position:fixed;inset:0;background:#0008;z-index:10000;display:flex;align-items:center;justify-content:center;padding:14px';
+ let box=document.createElement('div');box.style.cssText='background:#fff;border-radius:18px;padding:18px;width:min(100%,460px);max-height:90vh;overflow:auto;color:#49343e';
+ let h=document.createElement('h2');h.textContent='Editar lançamento';
+ let info=document.createElement('p');info.className='small';info.textContent='Altere os campos que precisar e salve. Os campos não alterados permanecem como estão.';
+ function campo(rotulo,el){let wrap=document.createElement('div');wrap.style.margin='10px 0';let lab=document.createElement('label');lab.className='small';lab.textContent=rotulo;wrap.append(lab,el);el.style.cssText+=';width:100%;box-sizing:border-box;padding:11px;border:1px solid #ead5de;border-radius:10px;margin-top:5px;font:15px Arial;color:#49343e;background:white';return wrap}
+ function inp(value,type='text'){let el=document.createElement('input');el.type=type;el.value=value??'';return el}
+ let tipo=document.createElement('select');tipo.innerHTML='<option value="income">Receita</option><option value="expense">Despesa</option>';tipo.value=x.tipo||'expense';
+ let descricao=inp(x.descricao);let valor=inp(String(x.valor),'number');valor.step='0.01';valor.min='0.01';
+ let data=inp(x.data,'date');
+ let categoria=document.createElement('select');categoria.innerHTML='<option value="">Selecione uma categoria</option>';categorias.forEach(c=>{let o=document.createElement('option');o.value=c;o.textContent=c;categoria.append(o)});if(x.categoria&&!categorias.includes(x.categoria)){let o=document.createElement('option');o.value=x.categoria;o.textContent=x.categoria+' (atual)';categoria.append(o)}categoria.value=x.categoria||'';
+ let forma=document.createElement('select');['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Boleto','Débito automático','Transferência','Receita'].forEach(v=>{let o=document.createElement('option');o.value=v;o.textContent=v;forma.append(o)});forma.value=x.forma||'Receita';
+ let cartao=document.createElement('select');cartao.innerHTML='<option value="">Selecione o cartão</option>';cartoesPessoais.forEach(c=>{let o=document.createElement('option');o.value=c.nome;o.textContent=c.nome;cartao.append(o)});if(x.cartao&&!cartoesPessoais.some(c=>c.nome===x.cartao)){let o=document.createElement('option');o.value=x.cartao;o.textContent=x.cartao+' (atual)';cartao.append(o)}cartao.value=x.cartao||'';
+ let pago=document.createElement('select');pago.innerHTML='<option value="true">Pago</option><option value="false">Pendente</option>';pago.value=x.pago===false?'false':'true';
+ let pagamentoWrap=campo('Forma de pagamento',forma),cartaoWrap=campo('Cartão utilizado',cartao),pagoWrap=campo('Situação do pagamento',pago);
+ function atualizarCampos(){let receita=tipo.value==='income';pagamentoWrap.style.display=receita?'none':'block';cartaoWrap.style.display=!receita&&forma.value==='Cartão de crédito'?'block':'none';pagoWrap.style.display=receita?'none':'block';}
+ tipo.onchange=atualizarCampos;forma.onchange=atualizarCampos;
+ let salvar=document.createElement('button');salvar.className='full';salvar.textContent='Salvar alterações';salvar.onclick=()=>{
+  let v=Number(String(valor.value).replace(',','.'));let dt=data.value;let cat=categoria.value;let rec=tipo.value==='income';
+  if(!descricao.value.trim()||!Number.isFinite(v)||v<=0||!dt||!cat){alert('Preencha descrição, valor, data e categoria.');return}
+  if(!rec&&forma.value==='Cartão de crédito'&&!cartao.value){alert('Selecione o cartão utilizado.');return}
+  Object.assign(x,{tipo:rec?'income':'expense',descricao:descricao.value.trim(),valor:v,data:dt,categoria:cat,forma:rec?'Receita':forma.value,cartao:rec?'':(forma.value==='Cartão de crédito'?cartao.value:''),pago:rec?true:pago.value==='true'});
+  localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));modal.remove();atualizarResumo();atualizarCartoesPessoais();atualizarPainelFaturasCartoes();atualizarResumoCategorias();
+ };
+ let cancelar=document.createElement('button');cancelar.className='full subbtn';cancelar.textContent='Cancelar';cancelar.onclick=()=>modal.remove();
+ box.append(h,info,campo('Tipo de lançamento',tipo),campo('Descrição',descricao),campo('Valor (R$)',valor),campo('Data',data),campo('Categoria',categoria),pagamentoWrap,cartaoWrap,pagoWrap,salvar,cancelar);modal.append(box);modal.onclick=e=>{if(e.target===modal)modal.remove()};document.body.append(modal);atualizarCampos();
 }
 function excluirLancamento(indice){if(!lancamentos[indice])return;if(!confirm('Tem certeza que deseja excluir este lançamento? Esta ação não pode ser desfeita.'))return;lancamentos.splice(indice,1);localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));atualizarResumo();atualizarCartoesPessoais();atualizarPainelFaturasCartoes();}
 function editarParcelamentoPessoal(id){
