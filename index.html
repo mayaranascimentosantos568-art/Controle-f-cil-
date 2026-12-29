@@ -31,7 +31,7 @@
  </div>
  <div class="card"><h2>Resumo por categoria</h2><p class="small">A coluna orçamento mostra sua meta; realizado mostra tudo que foi lançado naquela categoria.</p><div id="tabelaOrcamentos" class="empty">Nenhum dado neste mês.</div></div>
  <div class="card"><h2>Limites dos cartões pessoais</h2><p class="small">Acompanhe o limite utilizado e o disponível de cada cartão cadastrado.</p><div id="limitesCartoesCategorias" class="empty">Nenhum cartão cadastrado.</div></div>
- <div class="card"><h2>Lançamentos anteriores</h2><p class="small">Histórico recente de despesas, receitas, parcelas e financiamentos. Use o mês no Resumo mensal para consultar outro período.</p><div id="historicoGeral" class="empty">Nenhum lançamento anterior.</div></div>
+ 
 </section>
 <section id="chat" class="page">
 <div class="card"><div class="label">ANOTAÇÕES RÁPIDAS</div><h2>Meu chat de gastos</h2><p class="small">Anote aqui na hora, do seu jeito. A anotação fica como rascunho e não entra no resumo mensal até você finalizar o lançamento.</p>
@@ -417,6 +417,10 @@ function atualizarResumoMensalEmprestimos(){
    let valor=document.createElement('strong');valor.textContent=dinheiro(p.valor);
    let btn=document.createElement('button');btn.className=p.paga?'subbtn':'full';btn.style.width='auto';btn.style.padding='8px 10px';btn.textContent=p.paga?'✓ Paga':'Marcar como paga';btn.onclick=()=>marcarParcela(p.id,p.indice);
    linha.append(valor,btn);item.append(nomeCompra,info,linha);
+   let acoes=document.createElement('div');acoes.className='action-row';acoes.style.display='flex';acoes.style.gap='7px';acoes.style.marginTop='8px';
+   let editar=document.createElement('button');editar.className='edit-btn';editar.textContent='Editar compra';editar.onclick=()=>editarCompraEmprestada(p.id);
+   let excluir=document.createElement('button');excluir.className='delete-btn';excluir.textContent='Excluir compra';excluir.onclick=()=>excluirCompraEmprestada(p.id);
+   acoes.append(editar,excluir);item.append(acoes);
    if(p.pendencia&&!p.paga){
     let aviso=document.createElement('div');aviso.className='overdue-tag';aviso.textContent='⚠ PENDÊNCIA DE '+nomeMes.toLocaleUpperCase('pt-BR');item.append(aviso);let explicacao=document.createElement('div');explicacao.className='small overdue-title';explicacao.textContent='Esta é uma parcela antiga, que venceu/ficou em aberto em '+nomeMes+'. Não é uma nova parcela deste mês.';item.append(explicacao);
     let form=document.createElement('div');form.style.background='#fff7fa';form.style.borderRadius='12px';form.style.padding='10px';form.style.marginTop='8px';
