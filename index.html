@@ -175,6 +175,11 @@ function marcarParcela(id,indice){
  c.recebido=Number(ps.filter(x=>x.paga).reduce((s,x)=>s+Number(x.valor||0),0).toFixed(2));
  localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));atualizarCompras();
 }
+function formatarMesAno(mes){
+ let partes=String(mes||'').split('-');if(partes.length!==2)return mes;
+ const nomes=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+ return nomes[Number(partes[1])-1]+' de '+partes[0];
+}
 function atualizarPainelFaturasCartoes(){
  let area=document.getElementById('painelFaturasCartoes');if(!area)return;area.innerHTML='';
  if(!cartoesPessoais.length){area.textContent='Cadastre seus cartões pessoais para visualizar as faturas.';return}
@@ -197,16 +202,16 @@ function atualizarPainelFaturasCartoes(){
   let totalFatura=minhas+totalTerceiros;
   let comprometido=gastoCartao(c.nome);
   let disponivel=Number(c.limite||0)-comprometido;
-  let box=document.createElement('div');box.style.padding='12px 0';box.style.borderBottom='1px solid #f1e4e9';
-  let h=document.createElement('strong');h.textContent=c.nome+' • Fatura de '+mes;h.style.fontSize='17px';
+  let box=document.createElement('div');box.style.padding='16px';box.style.margin='12px 0';box.style.border='1px solid #f0dce5';box.style.borderRadius='16px';box.style.background='#fff';box.style.boxShadow='0 5px 16px rgba(130,75,100,.07)';
+  let h=document.createElement('strong');h.textContent=c.nome+' • Fatura de '+formatarMesAno(mes);h.style.fontSize='18px';h.style.color='#694454';
   let grid=document.createElement('div');grid.className='small';grid.style.display='grid';grid.style.gridTemplateColumns='1fr 1fr';grid.style.gap='8px';grid.style.margin='10px 0';
-  [['Suas compras neste mês',minhas],['Parcelas de terceiros neste mês',totalTerceiros],['Já recebido neste mês',recebido],['Falta receber neste mês',falta]].forEach(([label,val])=>{let d=document.createElement('div');let l=document.createElement('div');l.className='muted';l.textContent=label;let v=document.createElement('b');v.textContent=dinheiro(val);d.append(l,v);grid.append(d)});
+  [['Suas compras neste mês',minhas],['Parcelas de terceiros neste mês',totalTerceiros],['Já recebido neste mês',recebido],['Falta receber neste mês',falta]].forEach(([label,val])=>{let d=document.createElement('div');let l=document.createElement('div');l.className='muted';l.textContent=label;let v=document.createElement('b');v.textContent=dinheiro(val);if(label==='Falta receber neste mês'&&val>0){v.style.color='#c62828';l.style.color='#c62828';l.textContent='Pendente de receber'}d.append(l,v);grid.append(d)});
   let linha=document.createElement('div');linha.style.display='flex';linha.style.justifyContent='space-between';linha.style.padding='8px 0';linha.style.borderTop='1px solid #f1e4e9';let a=document.createElement('b');a.textContent='Total da fatura estimada';let b=document.createElement('b');b.textContent=dinheiro(totalFatura);linha.append(a,b);
-  let lim=document.createElement('div');lim.className='small';lim.textContent='Limite: '+dinheiro(c.limite)+' • Comprometido total: '+dinheiro(comprometido)+' • Disponível estimado: '+dinheiro(disponivel);
+  let lim=document.createElement('div');lim.className='small';lim.style.marginTop='8px';lim.style.padding='9px 10px';lim.style.borderRadius='10px';lim.style.background='#fbf3f7';lim.textContent='Limite '+dinheiro(c.limite)+'  |  Comprometido '+dinheiro(comprometido)+'  |  Disponível '+dinheiro(disponivel);
   let people=document.createElement('div');people.style.marginTop='8px';
   let porPessoa=new Map();parcelasMes.forEach(z=>{let nome=z.compra.pessoa||'Sem identificação';let v=porPessoa.get(nome)||{total:0,recebido:0};v.total+=Number(z.parcela.valor||0);if(z.parcela.paga)v.recebido+=Number(z.parcela.valor||0);porPessoa.set(nome,v)});
   if(!porPessoa.size){let t=document.createElement('div');t.className='muted';t.textContent='Nenhuma parcela de terceiros neste mês.';people.append(t)}
-  else porPessoa.forEach((v,nome)=>{let row=document.createElement('div');row.style.display='flex';row.style.justifyContent='space-between';row.style.gap='8px';row.style.padding='5px 0';let name=document.createElement('span');name.textContent=nome+' • '+dinheiro(v.total);let status=document.createElement('span');status.style.fontWeight='bold';status.style.color=v.recebido>=v.total?'#218653':'#b66a18';status.textContent=v.recebido>=v.total?'Pago':'Falta '+dinheiro(v.total-v.recebido);row.append(name,status);people.append(row)});
+  else porPessoa.forEach((v,nome)=>{let row=document.createElement('div');row.style.display='flex';row.style.justifyContent='space-between';row.style.gap='8px';row.style.padding='5px 0';let name=document.createElement('span');name.textContent=nome+' • '+dinheiro(v.total);let status=document.createElement('span');status.style.fontWeight='bold';status.style.color=v.recebido>=v.total?'#218653':'#c62828';status.textContent=v.recebido>=v.total?'✓ Pago':'Pendente: '+dinheiro(v.total-v.recebido);row.append(name,status);people.append(row)});
   box.append(h,grid,linha,lim,people);area.append(box);
  });
 }
