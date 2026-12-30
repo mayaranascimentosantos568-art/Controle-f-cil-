@@ -29,7 +29,7 @@
 <div class="card"><h2>Lançamentos do mês — tudo junto</h2><p class="small">Aqui aparecem as receitas e despesas que você cadastrou, incluindo compras no cartão, parcelamentos e financiamento. As parcelas futuras entram no mês correspondente.</p><div id="listaGeralMes" class="empty">Nenhum lançamento neste mês.</div></div>
 </section>
 <section id="categoriasPage" class="page">
- <div class="card"><div class="label">RESUMO DO MÊS</div><label class="small" for="mesResumo">Mês de referência</label><input type="month" id="mesResumo" onchange="atualizarResumo();atualizarPainelFaturasCartoes()"><div class="grid"><div><span class="label">💰 Quanto recebi</span><div class="value green" id="receitasMes">R$ 0,00</div><div class="muted">Salário e outras entradas lançadas.</div></div><div><span class="label">🛍️ Quanto tenho de despesas</span><div class="value red" id="despesasMes">R$ 0,00</div><div class="muted">Gastos e parcelas previstos neste mês.</div></div><div><span class="label">💚 Quanto vai sobrar</span><div class="value green" id="saldoMes">R$ 0,00</div><div class="muted">O que sobra depois de descontar as despesas.</div></div><div><span class="label">✓ Quanto já paguei</span><div class="value" id="despesasPagas">R$ 0,00</div><div class="muted">Despesas que já foram confirmadas como pagas.</div></div></div><p class="muted">As parcelas do mês entram em “Quanto tenho de despesas”. Quando você marcar uma parcela como paga, ela também será somada em “Quanto já paguei”.</p></div>
+ <div class="card"><div class="label">RESUMO DO MÊS</div><label class="small" for="mesResumo">Mês de referência</label><input type="month" id="mesResumo" onchange="atualizarResumo();atualizarPainelFaturasCartoes()"><div class="grid"><div><span class="label">💰 Quanto recebi</span><div class="value green" id="receitasMes">R$ 0,00</div><div class="muted">Salário e outras entradas lançadas.</div></div><div><span class="label">🛍️ Quanto tenho de despesas</span><div class="value red" id="despesasMes">R$ 0,00</div><div class="muted">Gastos e parcelas previstos neste mês.</div></div><div><span class="label">💚 Quanto vai sobrar</span><div class="value green" id="saldoMes">R$ 0,00</div><div class="muted">O que sobra depois de descontar as despesas.</div></div><div><span class="label">✓ Quanto já paguei</span><div class="value" id="despesasPagas">R$ 0,00</div><div class="muted">Despesas que já foram confirmadas como pagas.</div></div></div><p class="muted">As compras no crédito entram no mês da fatura, conforme o fechamento do cartão. “Quanto tenho de despesas” mostra somente os valores previstos para o mês selecionado. O limite utilizado mostra o saldo ainda comprometido, incluindo parcelas futuras e compras de terceiros; por isso, os dois valores não precisam ser iguais.</p></div>
  <div class="card"><h2>Entradas e saídas do mês</h2><div class="grid"><div><span class="label">Entrou</span><div class="value green" id="entradasTabela">R$ 0,00</div></div><div><span class="label">Saiu</span><div class="value red" id="saidasTabela">R$ 0,00</div></div></div></div>
  <div class="card"><h2>Gastos por categoria</h2><div id="relatorioCategorias" class="empty">Nenhuma despesa cadastrada neste mês.</div></div>
  <div class="card"><h2>Orçamento por categoria</h2><p class="small">Defina quanto pretende gastar por mês em cada categoria. O realizado soma despesas à vista, parcelas, financiamento e compras no cartão no mês selecionado.</p>
@@ -38,7 +38,7 @@
  <button class="full" onclick="salvarOrcamento()">Salvar orçamento</button>
  </div>
  <div class="card"><h2>Resumo por categoria</h2><p class="small">A coluna orçamento mostra sua meta; realizado mostra tudo que foi lançado naquela categoria.</p><div id="tabelaOrcamentos" class="empty">Nenhum dado neste mês.</div></div>
- <div class="card"><h2>Limites dos cartões pessoais</h2><p class="small">Acompanhe o limite utilizado e o disponível de cada cartão cadastrado.</p><div id="limitesCartoesCategorias" class="empty">Nenhum cartão cadastrado.</div></div>
+ <div class="card"><h2>Limites dos cartões pessoais</h2><p class="small">Acompanhe o saldo total ainda comprometido no limite e o disponível. Esse valor pode ser maior que as despesas do mês, pois também considera parcelas futuras e compras de terceiros ainda não recebidas.</p><div id="limitesCartoesCategorias" class="empty">Nenhum cartão cadastrado.</div></div>
  
 </section>
 <section id="chat" class="page">
@@ -141,6 +141,29 @@ function mesFaturaCartao(data, nomeCartao){
  if(Number.isInteger(fechamento)&&fechamento>=1&&fechamento<=31&&partes[2]>fechamento)dt.setMonth(dt.getMonth()+1);
  return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
 }
+function atualizarMesesFaturaExistentes(){
+ let alterouLancamentos=false,alterouTerceiros=false;
+ lancamentos.forEach(x=>{
+  if(x.tipo==='expense'&&x.forma==='Cartão de crédito'&&x.cartao&&x.data){
+   let novo=mesFaturaCartao(x.data,x.cartao);
+   if(x.mesFatura!==novo){x.mesFatura=novo;alterouLancamentos=true;}
+  }
+ });
+ compras.forEach(c=>{
+  if(!c.cartao||!c.data||!Array.isArray(c.parcelasDetalhes)||!c.parcelasDetalhes.length)return;
+  let inicio=mesFaturaCartao(c.data,c.cartao);
+  let [a,m]=inicio.split('-').map(Number);
+  c.parcelasDetalhes.forEach((p,i)=>{
+   let dt=new Date(a,m-1+i,1,12);
+   let novo=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
+   if(p.mes!==novo){p.mes=novo;alterouTerceiros=true;}
+  });
+  c.inicioFatura=inicio;
+ });
+ if(alterouLancamentos)localStorage.setItem('cf_lancamentos',JSON.stringify(lancamentos));
+ if(alterouTerceiros)localStorage.setItem('cf_compras_emprestadas',JSON.stringify(compras));
+}
+atualizarMesesFaturaExistentes();
 function adicionar(){
  let descricao=document.getElementById('descricao').value.trim(),categoria=document.getElementById('categoria').value,valor=numeroBR(document.getElementById('valor').value),recorrencia=document.getElementById('recorrencia')?.value||'unico',tipo=document.getElementById('tipo').value,data=document.getElementById('data').value,forma=tipo==='expense'?document.getElementById('formaPagamento').value:'Receita';
  if(!descricao||!categoria||valor<=0||!data){alert('Preencha descrição, categoria, valor e data.');return}
@@ -245,7 +268,7 @@ function excluirParcelamentoPessoal(id){let p=parcelamentosPessoais.find(x=>x.id
 let categoriasExpandidas={};
 function atualizarResumoCategorias(){
  let mes=document.getElementById('mesResumo')?.value||mesAtual;
- let lista=lancamentos.filter(x=>(x.data||'').slice(0,7)===mes&&x.tipo==='expense');
+ let lista=lancamentos.filter(x=>(x.tipo==='expense'&&((x.forma==='Cartão de crédito')?(x.mesFatura||mesFaturaCartao(x.data,x.cartao)):(x.data||'').slice(0,7))===mes));
  let parcelas=parcelasDoMes(mes);let grupos={};
  lista.forEach(x=>grupos[x.categoria]=(grupos[x.categoria]||0)+Number(x.valor));
  parcelas.forEach(x=>grupos[x.categoria]=(grupos[x.categoria]||0)+Number(x.valor));
@@ -269,7 +292,7 @@ function atualizarResumoCategorias(){
     let detalhe=document.createElement('div');detalhe.style.cssText='margin:8px 3px 2px;padding:10px;background:#fff7fa;border-radius:12px;';
     let titulo=document.createElement('strong');titulo.textContent='Lançamentos de '+cat+' • '+mes.split('-').reverse().join('/');detalhe.append(titulo);
     let itens=[];
-    lancamentos.forEach((x,i)=>{if(x.tipo==='expense'&&x.categoria===cat&&(x.data||'').slice(0,7)===mes)itens.push({data:x.data,descricao:x.descricao,valor:Number(x.valor),forma:x.forma||'',cartao:x.cartao||'',status:(x.forma==='Cartão de crédito'&&x.pago===false)?'Pendente':'Pago',indice:i,kind:'lancamento'})});
+    lancamentos.forEach((x,i)=>{if(x.tipo==='expense'&&x.categoria===cat&&((x.forma==='Cartão de crédito')?(x.mesFatura||mesFaturaCartao(x.data,x.cartao)):(x.data||'').slice(0,7))===mes)itens.push({data:x.data,descricao:x.descricao,valor:Number(x.valor),forma:x.forma||'',cartao:x.cartao||'',status:(x.forma==='Cartão de crédito'&&x.pago===false)?'Pendente':'Pago',indice:i,kind:'lancamento'})});
     parcelamentosPessoais.forEach((p)=>{if(p.categoria!==cat)return;let n=Number(p.quantidade)||1;for(let k=0;k<n;k++){let dt=new Date((p.inicio||mes)+'-01T12:00:00');dt.setMonth(dt.getMonth()+k);let m=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');if(m!==mes)continue;let pd=p.parcelasDetalhes?.[k]||{};itens.push({data:m+'-'+String(dt.getDate()).padStart(2,'0'),descricao:(p.descricao||'Parcelamento')+' • Parcela '+(k+1)+'/'+n,valor:Number(p.valor),forma:p.forma||'',cartao:p.cartao||'',status:pd.paga?'Pago':'Pendente',id:p.id,kind:'parcela'})}});
     itens.sort((a,b)=>(b.data||'').localeCompare(a.data||''));
     if(!itens.length){let vazio=document.createElement('p');vazio.className='muted';vazio.textContent='Nenhum lançamento nesta categoria neste mês.';detalhe.append(vazio)}
