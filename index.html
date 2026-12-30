@@ -48,10 +48,10 @@
 <div class="card"><h2>Anotações para finalizar</h2><div id="listaRascunhos" class="empty">Nenhuma anotação pendente.</div></div>
 </section>
 <section id="cartoes" class="page">
-<div class="card"><div class="label">CONTROLE SEPARADO DAS SUAS DESPESAS</div><h2>Compras feitas para outras pessoas</h2><p class="small">Cadastre aqui compras feitas no seu cartão para outra pessoa. Elas não entram no resumo das suas despesas pessoais.</p><div class="grid"><div><span class="label">Total emprestado</span><div class="value" id="totalEmprestado">R$ 0,00</div></div><div><span class="label">Ainda a receber</span><div class="value red" id="totalReceber">R$ 0,00</div></div></div></div>
+<div class="card"><div class="label">CONTROLE SEPARADO DAS SUAS DESPESAS</div><h2>Compras feitas para outras pessoas</h2><p class="small">Cadastre aqui compras feitas no seu cartão para outra pessoa. O quadro abaixo mostra o total previsto, recebido e pendente somente no mês selecionado. Elas não entram no resumo das suas despesas pessoais.</p><div class="grid"><div><span class="label">Total previsto no mês</span><div class="value" id="totalEmprestado">R$ 0,00</div></div><div><span class="label">Já recebido no mês</span><div class="value" id="totalRecebidoMes">R$ 0,00</div></div><div><span class="label">Pendente de receber</span><div class="value red" id="totalReceber">R$ 0,00</div></div></div></div>
 <div class="card"><h2>Resumo das faturas dos meus cartões</h2><p class="small">Veja em cada cartão o que foi gasto por você, o que foi emprestado e quanto as pessoas já devolveram.</p><label class="small" for="mesFaturasCartoes">Mês da fatura</label><input type="month" id="mesFaturasCartoes" onchange="atualizarPainelFaturasCartoes()"><div id="painelFaturasCartoes" class="empty">Cadastre seus cartões para visualizar o resumo.</div></div>
 <div class="card"><h2>Cadastrar compra emprestada</h2><label class="small">Pessoa</label><input id="pessoaCompra" placeholder="Ex.: João, pai, Lucimara"><label class="small">Cartão utilizado</label><select id="cartaoCompra"><option value="Inter">Inter</option><option value="Mais">Mais</option></select><label class="small">Descrição da compra</label><input id="descricaoCompra" placeholder="O que foi comprado?"><label class="small">Valor de cada parcela (R$)</label><input id="valorCompra" type="text" inputmode="decimal" placeholder="0,00"><label class="small">Quantidade total de parcelas</label><input id="parcelasCompra" type="number" min="1" step="1" value="1" onchange="atualizarCampoParcelaAtualTerceiro()"><label class="small">Qual é a parcela atual?</label><input id="parcelaAtualCompra" type="number" min="1" step="1" value="1"><label class="small">Data da compra (mês da 1ª parcela)</label><input id="dataCompra" type="date"><button class="full" onclick="adicionarCompra()">Salvar compra emprestada</button></div>
-<div class="card"><h2>Resumo mensal por pessoa</h2><label class="small" for="mesEmprestimos">Mês de referência</label><input type="month" id="mesEmprestimos" onchange="atualizarResumoMensalEmprestimos()"><p class="small">Veja quanto cada pessoa tem previsto para pagar neste mês. Toque no nome para conferir as compras e parcelas.</p><div id="listaMensalEmprestimos" class="empty">Nenhuma parcela prevista neste mês.</div></div>
+<div class="card"><h2>Resumo mensal por pessoa</h2><label class="small" for="mesEmprestimos">Mês de referência</label><input type="month" id="mesEmprestimos" onchange="atualizarResumoMensalEmprestimos();atualizarResumoTotaisTerceiros()"><p class="small">Veja somente as parcelas previstas para o mês selecionado. Toque no nome para conferir as compras e parcelas; use Resumo WhatsApp para preparar a mensagem de cobrança.</p><div id="listaMensalEmprestimos" class="empty">Nenhuma parcela prevista neste mês.</div></div>
 
 </section>
 <p class="muted" style="text-align:center">Controle Fácil • Seus controles separados 🌷</p>
@@ -122,6 +122,7 @@ function adicionarRecorrenciaDoFormulario(descricao,categoria,valor,tipo,data,fo
 const hoje=new Date();const mesAtual=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0');
 document.getElementById('mesResumo').value=mesAtual;
 if(document.getElementById('mesFaturasCartoes'))document.getElementById('mesFaturasCartoes').value=mesAtual;document.getElementById('data').value=hoje.toISOString().slice(0,10);document.getElementById('dataCompra').value=hoje.toISOString().slice(0,10);document.getElementById('mesEmprestimos').value=mesAtual;
+atualizarResumoTotaisTerceiros();
 function abrirAba(nome){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));document.getElementById(nome).classList.add('active');let mapa={resumo:'tabResumo',categoriasPage:'tabCategorias',cartoes:'tabCartoes',chat:'tabChat'};document.getElementById(mapa[nome]).classList.add('active');if(nome==='cartoes')atualizarCompras();else if(nome==='chat')atualizarRascunhos();else if(nome==='categoriasPage'){atualizarResumo();atualizarResumoCategorias();}else atualizarResumo();}
 function atualizarCategorias(){let campo=document.getElementById('categoria'),sel=campo.value;campo.innerHTML='<option value="">Selecione uma categoria</option>';categorias.forEach(n=>{let o=document.createElement('option');o.value=n;o.textContent=n;campo.appendChild(o)});if(categorias.includes(sel))campo.value=sel;let pc=document.getElementById('pessoalCategoria');if(pc){let atual=pc.value;pc.innerHTML='<option value="">Selecione uma categoria</option>';categorias.filter(c=>c!=='Salário'&&c!=='Renda extra').forEach(n=>{let o=document.createElement('option');o.value=n;o.textContent=n;pc.appendChild(o)});if(categorias.includes(atual))pc.value=atual;}let oc=document.getElementById('orcamentoCategoria');if(oc){let v=oc.value;oc.innerHTML='<option value="">Selecione uma categoria</option>';categorias.filter(c=>c!=='Salário'&&c!=='Renda extra').forEach(n=>{let o=document.createElement('option');o.value=n;o.textContent=n;oc.appendChild(o)});if(categorias.includes(v))oc.value=v;}}
 function cadastrarCategoria(){let nome=prompt('Digite o nome da nova categoria:');if(nome===null)return;nome=nome.trim();if(!nome){alert('Digite um nome.');return}if(categorias.some(c=>c.toLowerCase()===nome.toLowerCase())){alert('Essa categoria já existe.');return}categorias.push(nome);categorias.sort((a,b)=>a.localeCompare(b,'pt-BR'));localStorage.setItem('cf_categorias',JSON.stringify(categorias));atualizarCategorias();document.getElementById('categoria').value=nome;}
@@ -532,17 +533,31 @@ function salvarObservacaoParcela(id,indice,motivo,prazo,obs){
  atualizarCompras();
  alert('Observação da pendência salva!');
 }
+function atualizarResumoTotaisTerceiros(){
+ let mes=document.getElementById('mesEmprestimos')?.value||mesAtual;
+ let previsto=0,recebido=0,pendente=0;
+ compras.forEach(c=>{
+  prepararParcelas(c).forEach(p=>{
+   if(p.mes!==mes)return;
+   let v=Number(p.valor||0);previsto+=v;
+   if(p.paga)recebido+=v;else pendente+=v;
+  });
+ });
+ let a=document.getElementById('totalEmprestado'),b=document.getElementById('totalRecebidoMes'),d=document.getElementById('totalReceber');
+ if(a)a.textContent=dinheiro(previsto);
+ if(b)b.textContent=dinheiro(recebido);
+ if(d)d.textContent=dinheiro(pendente);
+}
 function atualizarResumoMensalEmprestimos(){
  let campo=document.getElementById('mesEmprestimos');if(!campo)return;
- let mes=campo.value||mesAtual,area=document.getElementById('listaMensalEmprestimos');if(!area)return;
+ let mes=campo.value||mesAtual,area=document.getElementById('listaMensalEmprestimos');atualizarResumoTotaisTerceiros();if(!area)return;
  area.innerHTML='';let grupos=new Map();
  compras.forEach(c=>{
   let parcelas=prepararParcelas(c),pessoa=(c.pessoa||'').trim()||'Sem identificação';
   parcelas.forEach((p,i)=>{
-   let atrasada=!p.paga&&p.mes<mes;
-   if(p.mes===mes||atrasada){
+   if(p.mes===mes){
     if(!grupos.has(pessoa))grupos.set(pessoa,[]);
-    grupos.get(pessoa).push({...p,indice:i,total:parcelas.length,descricao:c.descricao||'Compra sem descrição',cartao:c.cartao||'—',id:c.id,mesOrigem:p.mes,pendencia:atrasada});
+    grupos.get(pessoa).push({...p,indice:i,total:parcelas.length,descricao:c.descricao||'Compra sem descrição',cartao:c.cartao||'—',id:c.id,mesOrigem:p.mes,pendencia:false});
    }
   });
  });
@@ -580,7 +595,9 @@ function atualizarResumoMensalEmprestimos(){
    }
    detalhes.append(item);
   });
-  bloco.append(cab,resumo,detalhes);area.append(bloco);
+  let comprasPessoa=compras.filter(c=>((c.pessoa||'').trim()||'Sem identificação')===pessoa);
+  let enviar=document.createElement('button');enviar.type='button';enviar.className='edit-btn';enviar.textContent='Resumo WhatsApp';enviar.style.margin='6px 0 8px';enviar.onclick=()=>compartilharResumoTerceiro(pessoa,comprasPessoa);
+  bloco.append(cab,resumo,enviar,detalhes);area.append(bloco);
  });
 }
 
