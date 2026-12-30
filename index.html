@@ -48,7 +48,7 @@
 <div class="card"><h2>Anotações para finalizar</h2><div id="listaRascunhos" class="empty">Nenhuma anotação pendente.</div></div>
 </section>
 <section id="cartoes" class="page">
-<div class="card"><div class="label">CONTROLE SEPARADO DAS SUAS DESPESAS</div><h2>Compras feitas para outras pessoas</h2><p class="small">Cadastre aqui compras feitas no seu cartão para outra pessoa. O quadro abaixo mostra o total previsto, recebido e pendente somente no mês selecionado. Elas não entram no resumo das suas despesas pessoais.</p><div class="grid"><div><span class="label">Total previsto no mês</span><div class="value" id="totalEmprestado">R$ 0,00</div></div><div><span class="label">Já recebido no mês</span><div class="value" id="totalRecebidoMes">R$ 0,00</div></div><div><span class="label">Pendente de receber</span><div class="value red" id="totalReceber">R$ 0,00</div></div></div></div>
+<div class="card"><div class="label">CONTROLE SEPARADO DAS SUAS DESPESAS</div><h2>Compras feitas para outras pessoas</h2><p class="small">Cadastre aqui compras feitas no seu cartão para outra pessoa. O quadro abaixo mostra o total previsto, recebido e pendente somente no mês selecionado. Elas não entram no resumo das suas despesas pessoais.</p></div>
 <div class="card"><h2>Resumo das faturas dos meus cartões</h2><p class="small">Veja em cada cartão o que foi gasto por você, o que foi emprestado e quanto as pessoas já devolveram.</p><label class="small" for="mesFaturasCartoes">Mês da fatura</label><input type="month" id="mesFaturasCartoes" onchange="atualizarPainelFaturasCartoes()"><div id="painelFaturasCartoes" class="empty">Cadastre seus cartões para visualizar o resumo.</div></div>
 <div class="card"><h2>Cadastrar compra emprestada</h2><label class="small">Pessoa</label><input id="pessoaCompra" placeholder="Ex.: João, pai, Lucimara"><label class="small">Cartão utilizado</label><select id="cartaoCompra"><option value="Inter">Inter</option><option value="Mais">Mais</option></select><label class="small">Descrição da compra</label><input id="descricaoCompra" placeholder="O que foi comprado?"><label class="small">Valor de cada parcela (R$)</label><input id="valorCompra" type="text" inputmode="decimal" placeholder="0,00"><label class="small">Quantidade total de parcelas</label><input id="parcelasCompra" type="number" min="1" step="1" value="1" onchange="atualizarCampoParcelaAtualTerceiro()"><label class="small">Qual é a parcela atual?</label><input id="parcelaAtualCompra" type="number" min="1" step="1" value="1"><label class="small">Data da compra (mês da 1ª parcela)</label><input id="dataCompra" type="date"><button class="full" onclick="adicionarCompra()">Salvar compra emprestada</button></div>
 <div class="card"><h2>Resumo mensal por pessoa</h2><label class="small" for="mesEmprestimos">Mês de referência</label><input type="month" id="mesEmprestimos" onchange="atualizarResumoMensalEmprestimos();atualizarResumoTotaisTerceiros()"><p class="small">Veja somente as parcelas previstas para o mês selecionado. Toque no nome para conferir as compras e parcelas; use Resumo WhatsApp para preparar a mensagem de cobrança.</p><div id="listaMensalEmprestimos" class="empty">Nenhuma parcela prevista neste mês.</div></div>
@@ -438,32 +438,38 @@ function atualizarPainelFaturasCartoes(){
 }
 function compartilharResumoTerceiro(pessoa,itens){
  let mes=document.getElementById('mesEmprestimos')?.value||document.getElementById('mesFaturasCartoes')?.value||mesAtual;
- let linhas=[],totalMes=0,recebidoMes=0,pendenteAnterior=0,detalhesPendentes=[];
+ let atuais=[],atrasadas=[],totalAtual=0,totalAtrasado=0;
  itens.forEach(c=>{
   prepararParcelas(c).forEach((p,i)=>{
+   if(p.paga)return;
    let valor=Number(p.valor||0),numero=i+1,qtd=Number(c.parcelas||1);
-   if(p.mes===mes){
-    totalMes+=valor;
-    linhas.push('• '+c.descricao+' — '+numero+'ª de '+qtd+' — '+dinheiro(valor)+(p.paga?' (recebida)':' (pendente)'));
-    if(p.paga)recebidoMes+=valor;
-   }else if(p.mes<mes&&!p.paga){
-    pendenteAnterior+=valor;
-    detalhesPendentes.push('• '+c.descricao+' — '+numero+'ª de '+qtd+' ('+formatarMesAno(p.mes)+') — '+dinheiro(valor));
-   }
+   let linha='• '+(c.descricao||'Compra')+'\n  Cartão: '+(c.cartao||'Não informado')+'\n  Parcela: '+numero+'/'+qtd+' — '+dinheiro(valor);
+   if(p.mes===mes){atuais.push(linha);totalAtual+=valor;}
+   else if(p.mes<mes){atrasadas.push({mes:p.mes,linha,valor});totalAtrasado+=valor;}
   });
  });
- let total=totalMes-recebidoMes+pendenteAnterior;
- let msg='📋 *RESUMO DO CARTÃO — '+formatarMesAno(mes).toUpperCase()+'*\nResponsável: '+pessoa+'\n\n🛍️ *Parcelas do mês*\n'+(linhas.join('\n')||'Nenhuma parcela neste mês.')+'\n\n⚠️ *Pendências anteriores*\n'+(detalhesPendentes.join('\n')||'Nenhuma pendência anterior.')+'\n\n💰 *Resumo*\nParcelas do mês: '+dinheiro(totalMes)+'\nRecebido no mês: '+dinheiro(recebidoMes)+'\nPendências anteriores: '+dinheiro(pendenteAnterior)+'\n*Total pendente a receber: '+dinheiro(total)+'*';
+ let gruposAtraso=new Map();
+ atrasadas.forEach(x=>{if(!gruposAtraso.has(x.mes))gruposAtraso.set(x.mes,[]);gruposAtraso.get(x.mes).push(x.linha)});
+ let textoAtual='📅 *PARCELAS DE '+formatarMesAno(mes).toUpperCase()+'*\n'+(atuais.length?atuais.join('\n\n'):'Nenhuma parcela pendente neste mês.')+'\n*Total do mês: '+dinheiro(totalAtual)+'*';
+ let textoAtraso='';
+ if(atrasadas.length){
+  textoAtraso='\n\n⚠️ *PENDÊNCIAS DE MESES ANTERIORES*';
+  [...gruposAtraso.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([m,linhas])=>{
+   textoAtraso+='\n\n*'+formatarMesAno(m).toUpperCase()+'*\n'+linhas.join('\n\n');
+  });
+  textoAtraso+='\n*Total de pendências anteriores: '+dinheiro(totalAtrasado)+'*';
+ }
+ let totalGeral=totalAtual+totalAtrasado;
+ let msg='📋 *RESUMO DO CARTÃO — '+pessoa.toUpperCase()+'*\n\n'+textoAtual+textoAtraso+'\n\n💰 *TOTAL A PAGAR: '+dinheiro(totalGeral)+'*';
  let antigo=document.getElementById('modalResumoWhatsApp');if(antigo)antigo.remove();
  let modal=document.createElement('div');modal.id='modalResumoWhatsApp';modal.style.cssText='position:fixed;inset:0;background:#0008;z-index:10001;display:flex;align-items:center;justify-content:center;padding:14px';
  let box=document.createElement('div');box.style.cssText='background:#fff;border-radius:18px;padding:18px;width:min(100%,480px);max-height:88vh;overflow:auto;color:#49343e';
  let h=document.createElement('h2');h.textContent='Mensagem para '+pessoa;
- let p=document.createElement('p');p.className='small muted';p.textContent='Confira a mensagem. Você pode copiar e colar no WhatsApp.';
+ let p=document.createElement('p');p.className='small muted';p.textContent='Confira a mensagem antes de copiar e enviar pelo WhatsApp.';
  let area=document.createElement('textarea');area.value=msg;area.readOnly=true;area.style.cssText='width:100%;min-height:260px;box-sizing:border-box;padding:12px;border:1px solid #ead5de;border-radius:12px;font:14px Arial;color:#49343e;white-space:pre-wrap';
  let copiar=document.createElement('button');copiar.className='full';copiar.textContent='Copiar mensagem';
  copiar.onclick=async()=>{try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(msg);alert('Mensagem copiada! Agora é só colar no WhatsApp.')}else{area.focus();area.select();let ok=document.execCommand('copy');alert(ok?'Mensagem copiada! Agora é só colar no WhatsApp.':'Selecione o texto e copie manualmente.')}}catch(e){area.focus();area.select();alert('Selecione o texto e copie manualmente.')}};
- let abrir=document.createElement('button');abrir.className='full';abrir.style.marginTop='8px';abrir.textContent='Abrir WhatsApp';
- abrir.onclick=()=>{window.location.href='https://wa.me/?text='+encodeURIComponent(msg)};
+ let abrir=document.createElement('button');abrir.className='full';abrir.style.marginTop='8px';abrir.textContent='Abrir WhatsApp';abrir.onclick=()=>{window.location.href='https://wa.me/?text='+encodeURIComponent(msg)};
  let fechar=document.createElement('button');fechar.className='subbtn full';fechar.style.marginTop='8px';fechar.textContent='Fechar';fechar.onclick=()=>modal.remove();
  box.append(h,p,area,copiar,abrir,fechar);modal.append(box);document.body.append(modal);
 }
@@ -543,10 +549,7 @@ function atualizarResumoTotaisTerceiros(){
    if(p.paga)recebido+=v;else pendente+=v;
   });
  });
- let a=document.getElementById('totalEmprestado'),b=document.getElementById('totalRecebidoMes'),d=document.getElementById('totalReceber');
- if(a)a.textContent=dinheiro(previsto);
- if(b)b.textContent=dinheiro(recebido);
- if(d)d.textContent=dinheiro(pendente);
+ 
 }
 function atualizarResumoMensalEmprestimos(){
  let campo=document.getElementById('mesEmprestimos');if(!campo)return;
